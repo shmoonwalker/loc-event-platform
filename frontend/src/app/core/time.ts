@@ -26,6 +26,11 @@ const dateFmt = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   year: 'numeric',
 });
+const monthFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TZ,
+  month: 'long',
+  year: 'numeric',
+});
 
 const toDate = (at: Date | string) => (typeof at === 'string' ? new Date(at) : at);
 
@@ -62,6 +67,9 @@ export function formatDay(ymd: string, today = amsterdamDate()): string {
 
 /** "Sat, 10 Oct 2026" in Amsterdam time. */
 export const formatDate = (iso: string): string => dateFmt.format(new Date(iso));
+
+/** "October 2026" in Amsterdam time. */
+export const formatMonth = (iso: string): string => monthFmt.format(new Date(iso));
 
 /**
  * "Sat, 10 Oct 2026, 20:30 – 23:00". The end is left out when there is none (end = start)

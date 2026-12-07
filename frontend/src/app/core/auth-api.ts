@@ -45,6 +45,10 @@ export interface CurrentUser {
   /** The uploaded picture, or else the preset's image. */
   avatarUrl: string;
   avatarPreset: AvatarPreset;
+  /** Shown on the public profile; null when there is none. */
+  bio: string | null;
+  /** Tag values: none, or 5 to 8. */
+  interests: string[];
 }
 
 /** Loading the account is part of sign-in/refresh; a 401 here must not start another refresh. */

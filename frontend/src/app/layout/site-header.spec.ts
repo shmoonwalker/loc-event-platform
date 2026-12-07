@@ -40,6 +40,8 @@ async function open(role: CurrentUser['role'] | null, url = '/events/1') {
       role,
       avatarUrl: '/avatars/sun.svg',
       avatarPreset: 'SUN',
+      bio: null,
+      interests: [],
     } satisfies CurrentUser);
   }
   const harness = await RouterTestingHarness.create(url);
@@ -101,7 +103,7 @@ describe('SiteHeader', () => {
     expect(el().querySelector('a[href="/me"]')).toBeNull();
   });
 
-  it('opens a menu with the account, Account settings, Dashboard and Log out', async () => {
+  it('opens a menu with the account, Account settings, My profile, Dashboard and Log out', async () => {
     const { button, menuButton, menu, toggleMenu } = await open('USER');
     toggleMenu();
 
@@ -111,6 +113,9 @@ describe('SiteHeader', () => {
     expect(menu()?.textContent).toContain('Member');
     expect(menu()?.querySelector('a[href="/me/settings"]')?.textContent).toContain(
       'Account settings',
+    );
+    expect(menu()?.querySelector('a[href="/users/member-id"]')?.textContent).toContain(
+      'My profile',
     );
     expect(menu()?.querySelector('a[href="/me"]')?.textContent).toContain('Dashboard');
     expect(menu()?.querySelector('a[href="/admin"]')).toBeNull();
@@ -125,6 +130,7 @@ describe('SiteHeader', () => {
     toggleMenu();
     expect(menu()?.textContent).toContain('Admin');
     expect(menu()?.textContent).not.toContain('Dashboard');
+    expect(menu()?.textContent).not.toContain('My profile');
     expect(menu()?.querySelector('a[href="/me"]')).toBeNull();
     expect(menu()?.querySelector('a[href="/admin"]')?.textContent?.trim()).toBe('Admin');
   });

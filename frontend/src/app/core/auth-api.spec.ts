@@ -16,6 +16,8 @@ describe('AuthApi', () => {
       role: 'USER',
       avatarUrl: '/avatars/sun.svg',
       avatarPreset: 'SUN',
+      bio: null,
+      interests: [],
     };
     let current: CurrentUser | undefined;
     TestBed.inject(AuthApi)

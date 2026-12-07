@@ -69,6 +69,12 @@ export const routes: Routes = [
           import('./features/organizer/organizer-page').then((m) => m.OrganizerPage),
       },
       {
+        // The page sets the real title (the member's name) once it has loaded.
+        path: 'users/:id',
+        title: 'Profile – Loc',
+        loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),
+      },
+      {
         path: 'me',
         title: 'My Loc – Loc',
         canActivate: [authGuard],

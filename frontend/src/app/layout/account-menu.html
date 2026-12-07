@@ -60,6 +60,15 @@
         } @else {
           <li>
             <a
+              [routerLink]="['/users', user.id]"
+              class="flex min-h-11 items-center rounded-xl px-3 font-semibold hover:bg-bg"
+              (click)="open.set(false)"
+            >
+              My profile
+            </a>
+          </li>
+          <li>
+            <a
               routerLink="/me"
               class="flex min-h-11 items-center rounded-xl px-3 font-semibold hover:bg-bg"
               (click)="open.set(false)"

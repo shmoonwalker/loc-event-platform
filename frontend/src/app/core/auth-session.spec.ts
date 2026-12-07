@@ -11,6 +11,8 @@ const USER: CurrentUser = {
   role: 'USER',
   avatarUrl: '/avatars/sun.svg',
   avatarPreset: 'SUN',
+  bio: null,
+  interests: [],
 };
 const TOKEN = { accessToken: 'new-token', tokenType: 'Bearer', expiresIn: 900 };
 

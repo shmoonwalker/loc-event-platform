@@ -23,6 +23,8 @@ const USER: CurrentUser = {
   role: 'USER',
   avatarUrl: '/avatars/sun.svg',
   avatarPreset: 'SUN',
+  bio: null,
+  interests: [],
 };
 
 const WRONG_PASSWORD = { title: 'Invalid credentials', detail: 'Invalid email or password' };
@@ -76,7 +78,8 @@ describe('SettingsPage', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('lists the sections as links, opens Profile first and marks the current one', async () => {
-    const { harness, el } = await open('/me/settings');
+    const { harness, http, el } = await open('/me/settings');
+    http.expectOne('/api/events/filter-options').flush({ tags: [] });
     const link = (label: string) =>
       [...el.querySelectorAll('nav a')].find((a) => a.textContent?.trim() === label)!;
 
@@ -383,6 +386,8 @@ describe('account settings routes', () => {
 
     const harness = await RouterTestingHarness.create(from);
     http.expectOne('/api/cities').flush([]);
+    // The profile section loads the tags members pick their interests from.
+    http.match('/api/events/filter-options').forEach((req) => req.flush({ tags: [] }));
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe(to);

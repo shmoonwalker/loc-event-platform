@@ -140,6 +140,8 @@ export interface SavedEventPage {
 
 /** Who wrote a comment. A deleted account shows as "Deleted user" with a null avatarUrl. */
 export interface CommentAuthor {
+  /** The author's public profile (/users/:id); null for "Deleted user" and official admin replies. */
+  id: string | null;
   displayName: string;
   /** An uploaded picture's absolute URL, or a preset path on this site such as /avatars/sun.svg. */
   avatarUrl: string | null;
@@ -165,4 +167,13 @@ export interface CommentPage {
   totalElements: number;
   totalPages: number;
   items: EventComment[];
+}
+
+/** GET /api/users/{id}: what everyone can see of a member. */
+export interface PublicProfile {
+  displayName: string;
+  avatarUrl: string;
+  memberSince: string; // ISO instant, UTC
+  bio: string | null;
+  interests: string[]; // tag values, in the order picked
 }

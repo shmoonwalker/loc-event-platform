@@ -35,6 +35,8 @@ function signInAdmin() {
       role: 'ADMIN',
       avatarUrl: '/avatars/sun.svg',
       avatarPreset: 'SUN',
+      bio: null,
+      interests: [],
     } satisfies CurrentUser);
 }
 
