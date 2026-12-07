@@ -37,7 +37,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         map((newToken) => withToken(req, newToken)),
         catchError(() => {
           if (!needsAccount(router.routerState.snapshot.root)) return of(req);
-          void router.navigateByUrl('/login');
+          void router.navigateByUrl(
+            router.createUrlTree(['/login'], { queryParams: { returnUrl: router.url } }),
+          );
           return throwError(() => err);
         }),
         switchMap((retry) => next(retry)),

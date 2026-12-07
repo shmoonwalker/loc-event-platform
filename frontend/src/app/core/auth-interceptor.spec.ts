@@ -110,7 +110,7 @@ describe('authInterceptor', () => {
     http.expectOne('/api/events').flush({});
   });
 
-  it('a failed refresh on a page that needs an account ends the session and sends the visitor to login', async () => {
+  it('a failed refresh on a page that needs an account ends the session and sends the visitor to login and back', async () => {
     const { client, http, navigate, session } = setup('expired-token');
     await openPage('/me');
     let status: number | undefined;
@@ -120,7 +120,7 @@ describe('authInterceptor', () => {
     http.expectOne('/api/auth/refresh').flush(null, { status: 400, statusText: 'Bad Request' });
 
     expect(session.loggedIn()).toBe(false);
-    expect(navigate).toHaveBeenCalledWith('/login');
+    expect(String(navigate.mock.calls[0][0])).toBe('/login?returnUrl=%2Fme');
     expect(status).toBe(401);
   });
 
