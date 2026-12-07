@@ -1,12 +1,18 @@
 package nl.loc.backend.user.service;
 
+import java.util.List;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
+import nl.loc.backend.event.model.EventTag;
+import nl.loc.backend.user.dto.response.PublicProfileResponse;
 import nl.loc.backend.user.dto.response.UserResponse;
 import nl.loc.backend.user.model.AvatarPreset;
+import nl.loc.backend.user.model.Role;
 import nl.loc.backend.user.model.UserAccount;
 import nl.loc.backend.user.repository.UserAccountRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 // not @Transactional: R2 objects are deleted only after the account change is committed
 @Slf4j
@@ -24,10 +30,26 @@ public class ProfileService {
         this.avatarStorage = avatarStorage;
     }
 
-    public UserResponse changeDisplayName(UUID accountId, String displayName) {
+    /** A null bio or interests list keeps the current value. */
+    public UserResponse updateProfile(UUID accountId, String displayName, String bio, List<String> interests) {
         UserAccount account = account(accountId);
         account.changeDisplayName(displayName);
+        if (bio != null) {
+            account.changeBio(bio);
+        }
+        if (interests != null) {
+            // stored as the canonical slug; the request is already validated
+            account.changeInterests(interests.stream().map(slug -> EventTag.fromSlug(slug).orElseThrow().slug()).toList());
+        }
         return save(account);
+    }
+
+    // deleted accounts are removed, so they answer like ids that never existed
+    public PublicProfileResponse publicProfile(UUID accountId) {
+        UserAccount account = userAccountRepository.findByIdAndRoleAndEmailVerifiedAtIsNotNull(accountId, Role.USER)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
+        return new PublicProfileResponse(account.getDisplayName(), avatarStorage.avatarUrl(account),
+                account.getCreatedAt(), account.getBio(), account.getInterests());
     }
 
     public UserResponse choosePreset(UUID accountId, AvatarPreset preset) {

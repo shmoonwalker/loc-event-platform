@@ -28,6 +28,7 @@ public class CommentQueryRepository {
             c.deleted_at IS NOT NULL AS deleted,
             CASE WHEN c.deleted_at IS NULL THEN c.body END AS body,
             CASE WHEN c.deleted_at IS NULL THEN COALESCE(u.display_name, 'Deleted user') END AS display_name,
+            CASE WHEN c.deleted_at IS NULL AND NOT c.official AND u.role = 'USER' THEN u.id END AS author_id,
             u.avatar_preset, u.avatar_key,
             COALESCE(c.deleted_at IS NULL AND c.user_id = :viewerId, false) AS mine""";
 
@@ -108,7 +109,8 @@ public class CommentQueryRepository {
         String preset = rs.getString("avatar_preset");
         String avatarUrl = preset == null ? null
                 : avatarStorage.avatarUrl(rs.getString("avatar_key"), AvatarPreset.valueOf(preset));
-        CommentAuthor author = displayName == null ? null : new CommentAuthor(displayName, avatarUrl);
+        CommentAuthor author = displayName == null ? null : new CommentAuthor(rs.getObject("author_id", UUID.class), displayName,
+                avatarUrl);
         OffsetDateTime editedAt = rs.getObject("edited_at", OffsetDateTime.class);
         return new Row(
                 rs.getObject("id", UUID.class),

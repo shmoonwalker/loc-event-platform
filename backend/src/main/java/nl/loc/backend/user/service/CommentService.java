@@ -107,7 +107,8 @@ public class CommentService {
     }
 
     private CommentResponse response(Comment comment, UserAccount author) {
-        CommentAuthor commentAuthor = new CommentAuthor(author.getDisplayName(), avatarStorage.avatarUrl(author));
+        CommentAuthor commentAuthor = new CommentAuthor(author.getId(), author.getDisplayName(),
+                avatarStorage.avatarUrl(author));
         return new CommentResponse(comment.getId(), commentAuthor, comment.getBody(),
                 comment.isOfficial(), false, true, comment.getCreatedAt(), comment.getEditedAt(), List.of());
     }

@@ -80,10 +80,12 @@ class CommentHttpTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(comment.toString()))
+                .andExpect(jsonPath("$.items[0].author.id").value(alice.getId().toString()))
                 .andExpect(jsonPath("$.items[0].author.displayName").value("Alice"))
                 .andExpect(jsonPath("$.items[0].body").value("Is there parking?"))
                 .andExpect(jsonPath("$.items[0].mine").value(false))
                 .andExpect(jsonPath("$.items[0].deleted").value(false))
+                .andExpect(jsonPath("$.items[0].replies[0].author.id").value(bob.getId().toString()))
                 .andExpect(jsonPath("$.items[0].replies[0].author.displayName").value("Bob"))
                 .andExpect(jsonPath("$.items[0].replies[0].body").value("Yes, behind the venue"));
     }
@@ -133,6 +135,7 @@ class CommentHttpTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.body").value("Is there parking?"))
+                .andExpect(jsonPath("$.author.id").value(alice.getId().toString()))
                 .andExpect(jsonPath("$.author.displayName").value("Alice"))
                 .andExpect(jsonPath("$.mine").value(true))
                 .andExpect(jsonPath("$.editedAt").doesNotExist());
@@ -328,6 +331,7 @@ class CommentHttpTest {
 
         mockMvc.perform(get("/api/events/{id}/comments", SHOW_ID))
                 .andExpect(jsonPath("$.items[0].body").value("Is there parking?"))
+                .andExpect(jsonPath("$.items[0].author.id").doesNotExist())
                 .andExpect(jsonPath("$.items[0].author.displayName").value("Deleted user"))
                 .andExpect(jsonPath("$.items[0].author.avatarUrl").doesNotExist())
                 .andExpect(jsonPath("$.items[0].deleted").value(false));

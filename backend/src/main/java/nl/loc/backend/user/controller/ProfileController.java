@@ -33,7 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/me")
-@Tag(name = "Profile", description = "Display name and avatar of the signed-in member.")
+@Tag(name = "Profile", description = "Display name, avatar, bio and interests of the signed-in member.")
 public class ProfileController {
 
     private static final long MAX_AVATAR_BYTES = 5L * 1024 * 1024;
@@ -48,14 +48,17 @@ public class ProfileController {
 
     @PatchMapping("/profile")
     @Operation(
-            summary = "Change display name",
-            description = "Changes the display name of the member of the access token in the Authorization header, "
-                    + "with the same rules as registration, and returns the updated account.")
+            summary = "Change display name, bio and interests",
+            description = "Changes the profile of the member of the access token in the Authorization header "
+                    + "and returns the updated account. The display name follows the same rules as registration. "
+                    + "The bio is plain text of at most 300 characters without links. Interests are 5 to 8 "
+                    + "different event tag values, or an empty list. A missing bio or interests field keeps "
+                    + "the current value.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The updated account."),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid input or malformed JSON.",
+                    description = "Invalid input, such as a bio with a link or an unknown tag, or malformed JSON.",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(
                     responseCode = "401",
@@ -64,7 +67,8 @@ public class ProfileController {
     })
     public UserResponse updateProfile(@AuthenticationPrincipal Jwt jwt,
                                       @Valid @RequestBody UpdateProfileRequest request) {
-        return profileService.changeDisplayName(UUID.fromString(jwt.getSubject()), request.displayName());
+        return profileService.updateProfile(UUID.fromString(jwt.getSubject()), request.displayName(), request.bio(),
+                request.interests());
     }
 
     @PutMapping("/avatar/preset")

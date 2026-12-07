@@ -23,7 +23,7 @@ The frontend communicates only with the backend API.
 | Saved events | `GET /api/me/saved-events`, `GET`/`PUT`/`DELETE /api/me/saved-events/{eventId}` | [Member API](docs/member.md) |
 | Followed organizers | `GET /api/me/followed-organizers`, `/api/me/followed-organizers/events`, `PUT`/`DELETE /api/me/followed-organizers/{organizerId}` | [Member API](docs/member.md) |
 | Comments | `GET`/`POST /api/events/{eventId}/comments`, `POST /api/comments/{commentId}/replies`, `PATCH`/`DELETE /api/me/comments/{commentId}` | [Member API](docs/member.md#comments) |
-| Profile | `PATCH /api/me/profile`, `PUT /api/me/avatar/preset`, `POST`/`DELETE /api/me/avatar` | [Member API](docs/member.md) |
+| Profile | `PATCH /api/me/profile` (display name, bio, interests), `PUT /api/me/avatar/preset`, `POST`/`DELETE /api/me/avatar`, public `GET /api/users/{id}` | [Member API](docs/member.md) |
 | Event photos | `POST`/`GET /api/events/{eventId}/photos`, `GET /api/me/events/{eventId}/photos`, admin review under `/api/admin/photos` | [Event photos](docs/photos.md) |
 
 Interactive API documentation (Scalar) is served at `/api/docs`, and the OpenAPI document at `/api/docs/openapi.yaml`.
