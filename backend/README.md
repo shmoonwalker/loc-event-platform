@@ -24,7 +24,7 @@ The frontend communicates only with the backend API.
 | Followed organizers | `GET /api/me/followed-organizers`, `/api/me/followed-organizers/events`, `PUT`/`DELETE /api/me/followed-organizers/{organizerId}` | [Member API](docs/member.md) |
 | Comments | `GET`/`POST /api/events/{eventId}/comments`, `POST /api/comments/{commentId}/replies`, `PATCH`/`DELETE /api/me/comments/{commentId}` | [Member API](docs/member.md#comments) |
 | Profile | `PATCH /api/me/profile` (display name, bio, interests), `PUT /api/me/avatar/preset`, `POST`/`DELETE /api/me/avatar`, public `GET /api/users/{id}` | [Member API](docs/member.md) |
-| Event photos | `POST`/`GET /api/events/{eventId}/photos`, `GET /api/me/events/{eventId}/photos`, admin review under `/api/admin/photos` | [Event photos](docs/photos.md) |
+| Event photos | `POST`/`GET /api/events/{eventId}/photos`, `GET /api/organizers/{id}/photos`, `GET /api/me/events/{eventId}/photos`, admin review under `/api/admin/photos` | [Event photos](docs/photos.md) |
 | Notifications | `GET /api/me/notifications`, `/api/me/notifications/unread-count`, `POST /api/me/notifications/{notificationId}/read`, `/api/me/notifications/read-all`, `GET`/`PUT /api/me/notification-settings` | [Notifications](docs/notifications.md) |
 
 Interactive API documentation (Scalar) is served at `/api/docs`, and the OpenAPI document at `/api/docs/openapi.yaml`.

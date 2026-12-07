@@ -136,6 +136,8 @@ A hidden show is left out of:
 - `GET /api/organizers/{id}` (its events; the organizer answers `404` when every
   discoverable show of theirs is hidden)
 - `GET /api/me/followed-organizers/events`
+- `GET /api/organizers/{id}/photos` and `GET /api/events/{eventId}/photos` (its photos;
+  the event list answers `404` for the hidden show itself)
 - `GET /api/events/{id}`, which answers `404` for the show id and for an older event id
 - `GET /api/me/saved-events` (items and counts) and `GET /api/me/saved-events/{eventId}`,
   which answers `404`; `PUT /api/me/saved-events/{eventId}` answers `404` too
