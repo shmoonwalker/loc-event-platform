@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import nl.loc.backend.config.ratelimit.RateLimitPolicy;
 import nl.loc.backend.config.ratelimit.RateLimiter;
+import nl.loc.backend.notification.service.NotificationService;
 import nl.loc.backend.user.dto.response.CommentAuthor;
 import nl.loc.backend.user.dto.response.CommentPage;
 import nl.loc.backend.user.dto.response.CommentResponse;
@@ -28,16 +29,18 @@ public class CommentService {
     private final RateLimiter rateLimiter;
     private final Clock clock;
     private final AvatarStorage avatarStorage;
+    private final NotificationService notificationService;
 
     public CommentService(CommentQueryRepository commentQueryRepository, CommentRepository commentRepository,
                           UserAccountRepository userAccountRepository, RateLimiter rateLimiter, Clock clock,
-                          AvatarStorage avatarStorage) {
+                          AvatarStorage avatarStorage, NotificationService notificationService) {
         this.commentQueryRepository = commentQueryRepository;
         this.commentRepository = commentRepository;
         this.userAccountRepository = userAccountRepository;
         this.rateLimiter = rateLimiter;
         this.clock = clock;
         this.avatarStorage = avatarStorage;
+        this.notificationService = notificationService;
     }
 
     /** viewerId is null for visitors. */
@@ -57,6 +60,7 @@ public class CommentService {
         return response(commentRepository.save(comment), author);
     }
 
+    @Transactional
     public CommentResponse reply(UUID userId, UUID commentId, String body) {
         UserAccount author = poster(userId);
         Comment parent = commentRepository.findById(commentId)
@@ -65,7 +69,9 @@ public class CommentService {
         if (parent.isReply()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A reply can't be replied to.");
         }
-        return response(commentRepository.save(parent.reply(userId, body, clock.instant())), author);
+        Comment reply = commentRepository.save(parent.reply(userId, body, clock.instant()));
+        notificationService.commentReplied(parent, reply, author.getDisplayName());
+        return response(reply, author);
     }
 
     @Transactional
