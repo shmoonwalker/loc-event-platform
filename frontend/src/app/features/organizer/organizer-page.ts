@@ -12,8 +12,9 @@ import { EventCardComponent } from '../../shared/event-card/event-card';
 import { EventCardSkeleton } from '../../shared/event-card-skeleton/event-card-skeleton';
 import { Pagination } from '../../shared/pagination/pagination';
 import { NotFoundState } from '../../shared/not-found-state/not-found-state';
+import { EventPhotos } from '../event/event-photos';
 
-/** An organizer and their upcoming events. The page number lives in the URL (?page=), like the home list. */
+/** An organizer, their upcoming events and the photos of all their events. The page number lives in the URL (?page=), like the home list. */
 @Component({
   selector: 'app-organizer-page',
   imports: [
@@ -23,6 +24,7 @@ import { NotFoundState } from '../../shared/not-found-state/not-found-state';
     FollowButton,
     Pagination,
     NotFoundState,
+    EventPhotos,
   ],
   templateUrl: './organizer-page.html',
 })

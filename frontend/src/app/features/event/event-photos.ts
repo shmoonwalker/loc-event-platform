@@ -2,9 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthSession } from '../../core/auth-session';
-import { EventPhoto, PhotoReportReason, PhotosApi } from '../../core/photos-api';
+import { EventPhoto, PhotoPage, PhotoReportReason, PhotosApi } from '../../core/photos-api';
 import { valueOf } from '../../core/resource';
 import { ErrorState } from '../../shared/error-state/error-state';
 import { IconComponent } from '../../shared/icon/icon';
@@ -13,14 +14,15 @@ import { IconComponent } from '../../shared/icon/icon';
 export const PHOTO_PREVIEW = 6;
 
 /**
- * Photos for one event. Approved photos are public; a member's own photos stay in a separate
- * list (a new upload is waiting, and is not mixed into the public grid). Picture URLs are the
- * ones the API returned. The admin account does not add or report photos; it reviews them in
- * the admin panel.
+ * The photo album of an event or of an organizer. Approved photos are public and come from every
+ * event of the organizer; a photo of another event names and links that event. On an event page a
+ * member adds and deletes their own photos in a separate list (a new upload is waiting, and is not
+ * mixed into the public grid). Picture URLs are the ones the API returned. The admin account does
+ * not add or report photos; it reviews them in the admin panel.
  */
 @Component({
   selector: 'app-event-photos',
-  imports: [ReactiveFormsModule, ErrorState, IconComponent],
+  imports: [ReactiveFormsModule, RouterLink, ErrorState, IconComponent],
   templateUrl: './event-photos.html',
 })
 export class EventPhotos {
@@ -28,7 +30,9 @@ export class EventPhotos {
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly session = inject(AuthSession);
 
-  readonly eventId = input.required<string>();
+  /** Set one of the two: the event page passes its event, the organizer page its organizer. */
+  readonly eventId = input<string>();
+  readonly organizerId = input<string>();
 
   protected readonly reportReasons: { value: PhotoReportReason; label: string }[] = [
     { value: 'WRONG_INFORMATION', label: 'Wrong information' },
@@ -37,21 +41,32 @@ export class EventPhotos {
     { value: 'OTHER', label: 'Other' },
   ];
 
+  private readonly source = computed(() => this.eventId() ?? this.organizerId());
+
+  /** The first page of the album. */
   protected readonly publicPhotos = rxResource({
-    params: () => this.eventId(),
-    stream: ({ params }) => this.api.list(params),
+    params: () => this.source(),
+    stream: () => this.fetch(0),
   });
   /** Signed in and not the admin account. */
   protected readonly member = computed(() => this.session.loggedIn() && !this.session.isAdmin());
+  /** Photos are added to one event, so only an event page offers it. */
+  protected readonly canAdd = computed(() => this.member() && !!this.eventId());
 
   /** Signing in loads the member's own photos; signing out leaves this idle. */
   protected readonly ownPhotos = rxResource({
-    params: () => (this.member() ? this.eventId() : undefined),
+    params: () => (this.canAdd() ? this.eventId() : undefined),
     stream: ({ params }) => this.api.mine(params),
   });
 
-  /** The public list, minus a photo deleted here since it loaded. */
-  protected readonly photos = linkedSignal(() => valueOf(this.publicPhotos));
+  /** The last page loaded, for its number and the totals. */
+  protected readonly lastPage = linkedSignal(() => valueOf(this.publicPhotos));
+  protected readonly hasMore = computed(() => {
+    const last = this.lastPage();
+    return !!last && last.page + 1 < last.totalPages;
+  });
+  /** Every page loaded so far, minus a photo deleted here since it loaded. */
+  protected readonly photos = linkedSignal(() => valueOf(this.publicPhotos)?.items);
   /** The member's photos, plus one just uploaded and minus one just deleted. */
   protected readonly own = linkedSignal(() => valueOf(this.ownPhotos));
   private readonly ownIds = computed(() => new Set((this.own() ?? []).map((photo) => photo.id)));
@@ -66,13 +81,15 @@ export class EventPhotos {
   });
 
   protected readonly preview = PHOTO_PREVIEW;
-  /** The album shows the first few photos until someone asks for all; collapsed again for another event. */
-  protected readonly expanded = linkedSignal({ source: this.eventId, computation: () => false });
+  /** The album shows the first few photos until someone asks for all; collapsed again for another album. */
+  protected readonly expanded = linkedSignal({ source: this.source, computation: () => false });
   protected readonly shown = computed(() => {
     const list = this.grid();
     return list && !this.expanded() ? list.slice(0, PHOTO_PREVIEW) : list;
   });
 
+  protected readonly loadingMore = signal(false);
+  protected readonly loadMoreError = signal(false);
   protected readonly uploading = signal(false);
   protected readonly uploadError = signal<string | null>(null);
   protected readonly confirmingDelete = signal<string | null>(null);
@@ -89,19 +106,53 @@ export class EventPhotos {
     details: this.fb.control('', Validators.maxLength(1000)),
   });
 
-  /** A report is only offered once we know the photo is not the member's. */
+  /** On an event page a report is only offered once we know the photo is not the member's. */
   protected canReport(photo: EventPhoto): boolean {
-    return this.member() && this.ownPhotos.hasValue() && !this.ownIds().has(photo.id);
+    if (!this.member() || this.ownIds().has(photo.id)) return false;
+    return !this.eventId() || this.ownPhotos.hasValue();
+  }
+
+  /** Photos of the current event need no label; every other one names its event. */
+  protected otherEvent(photo: EventPhoto): boolean {
+    return photo.eventId !== this.eventId();
+  }
+
+  private fetch(page: number) {
+    const eventId = this.eventId();
+    return eventId
+      ? this.api.list(eventId, page)
+      : this.api.listForOrganizer(this.organizerId() ?? '', page);
+  }
+
+  /** Appends the next page; a photo already shown is not repeated. */
+  protected loadMore(): void {
+    const last = this.lastPage();
+    if (!last || this.loadingMore()) return;
+    this.loadingMore.set(true);
+    this.loadMoreError.set(false);
+    this.fetch(last.page + 1)
+      .pipe(finalize(() => this.loadingMore.set(false)))
+      .subscribe({
+        next: (next: PhotoPage) => {
+          this.photos.update((list) => {
+            const seen = new Set((list ?? []).map((photo) => photo.id));
+            return [...(list ?? []), ...next.items.filter((photo) => !seen.has(photo.id))];
+          });
+          this.lastPage.set(next);
+        },
+        error: () => this.loadMoreError.set(true),
+      });
   }
 
   protected addPhoto(input: HTMLInputElement): void {
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.uploading()) return;
+    const eventId = this.eventId();
+    if (!file || !eventId || this.uploading()) return;
     this.uploading.set(true);
     this.uploadError.set(null);
     this.api
-      .upload(this.eventId(), file)
+      .upload(eventId, file)
       .pipe(finalize(() => this.uploading.set(false)))
       .subscribe({
         next: (photo) => {
@@ -125,16 +176,22 @@ export class EventPhotos {
   }
 
   protected remove(id: string): void {
-    if (this.deleting()) return;
+    const eventId = this.eventId();
+    if (!eventId || this.deleting()) return;
     this.deleting.set(true);
     this.deleteError.set(null);
     this.api
-      .delete(this.eventId(), id)
+      .delete(eventId, id)
       .pipe(finalize(() => this.deleting.set(false)))
       .subscribe({
         next: () => {
           this.own.update((list) => (list ?? []).filter((item) => item.id !== id));
-          this.photos.update((list) => (list ?? []).filter((item) => item.id !== id));
+          if (this.photos()?.some((item) => item.id === id)) {
+            this.photos.update((list) => (list ?? []).filter((item) => item.id !== id));
+            this.lastPage.update(
+              (last) => last && { ...last, totalElements: last.totalElements - 1 },
+            );
+          }
           this.confirmingDelete.set(null);
         },
         error: () =>
@@ -164,7 +221,7 @@ export class EventPhotos {
     this.sendingReport.set(true);
     this.reportError.set(null);
     this.api
-      .report(this.eventId(), photo.id, { reason, details: details.trim() })
+      .report(photo.eventId, photo.id, { reason, details: details.trim() })
       .pipe(finalize(() => this.sendingReport.set(false)))
       .subscribe({
         next: () => {

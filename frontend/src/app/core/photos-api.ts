@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 
 export type PhotoStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -14,7 +14,7 @@ export type PhotoReportReason = 'WRONG_INFORMATION' | 'SPAM' | 'INAPPROPRIATE' |
 export interface EventPhoto {
   id: string;
   eventId: string;
-  eventTitle?: string;
+  eventTitle: string;
   status: PhotoStatus;
   cardUrl: string;
   fullUrl: string;
@@ -22,21 +22,31 @@ export interface EventPhoto {
   uploader: { displayName: string };
 }
 
+export interface PhotoPage {
+  page: number; // zero-based
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  items: EventPhoto[];
+}
+
 /** Event photos. Lists are the photo JSON itself, newest first; nothing here builds a storage URL. */
 @Injectable({ providedIn: 'root' })
 export class PhotosApi {
   private readonly http = inject(HttpClient);
 
-  /** Public. Approved photos of this event and of the organizer's other events; the API's first page. */
-  list(eventId: string): Observable<EventPhoto[]> {
-    return (
-      this.http
-        .get<EventPhoto[] | { items: EventPhoto[] }>(
-          `/api/events/${encodeURIComponent(eventId)}/photos`,
-        )
-        // shortcut: also reads the older plain list, so this can deploy before the paged API; drop it with the organizer album
-        .pipe(map((body) => (Array.isArray(body) ? body : body.items)))
-    );
+  /** Public. One page of approved photos of this event and of the organizer's other events. */
+  list(eventId: string, page = 0): Observable<PhotoPage> {
+    return this.http.get<PhotoPage>(`/api/events/${encodeURIComponent(eventId)}/photos`, {
+      params: { page },
+    });
+  }
+
+  /** Public. One page of approved photos of every event of this organizer. */
+  listForOrganizer(organizerId: string, page = 0): Observable<PhotoPage> {
+    return this.http.get<PhotoPage>(`/api/organizers/${encodeURIComponent(organizerId)}/photos`, {
+      params: { page },
+    });
   }
 
   /** The signed-in member's photos of this event, every status. 401 when signed out. */
