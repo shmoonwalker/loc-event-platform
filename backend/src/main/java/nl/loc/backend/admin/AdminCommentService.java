@@ -7,6 +7,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import nl.loc.backend.notification.service.NotificationService;
 import nl.loc.backend.user.dto.response.CommentAuthor;
 import nl.loc.backend.user.dto.response.CommentResponse;
 import nl.loc.backend.user.model.Comment;
@@ -31,16 +32,18 @@ public class AdminCommentService {
     private final AvatarStorage avatarStorage;
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final NotificationService notificationService;
 
     public AdminCommentService(CommentRepository commentRepository, CommentQueryRepository commentQueryRepository,
                                UserAccountRepository userAccountRepository, AvatarStorage avatarStorage,
-                               JdbcClient jdbc, Clock clock) {
+                               JdbcClient jdbc, Clock clock, NotificationService notificationService) {
         this.commentRepository = commentRepository;
         this.commentQueryRepository = commentQueryRepository;
         this.userAccountRepository = userAccountRepository;
         this.avatarStorage = avatarStorage;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -68,6 +71,7 @@ public class AdminCommentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A reply can't be replied to.");
         }
         Comment reply = commentRepository.save(parent.officialReply(admin.getId(), body, clock.instant()));
+        notificationService.commentReplied(parent, reply);
         return response(reply, admin);
     }
 

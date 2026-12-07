@@ -40,7 +40,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/events/*/photos").hasRole("USER")
                         .requestMatchers(HttpMethod.DELETE, "/api/events/*/photos/*").hasRole("USER")
                         .requestMatchers("/api/me/saved-events/**", "/api/me/followed-organizers/**", "/api/me/comments/**",
-                                "/api/me/events/*/photos")
+                                "/api/me/events/*/photos", "/api/me/notifications/**", "/api/me/notification-settings")
                         .hasRole("USER")
                         // auth routes are opened one by one; never /api/auth/**
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/verify-email",
