@@ -23,6 +23,7 @@ Loc is a platform for discovering local events in the Netherlands. It collects e
 
 - Registration with email verification, login and logout.
 - Save events and follow organizers (through the API).
+- A public profile with a short bio and 5 to 8 interests, open to everyone (through the API).
 
 **Behind the scenes:**
 
