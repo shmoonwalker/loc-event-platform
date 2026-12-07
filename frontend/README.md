@@ -7,13 +7,14 @@ This Angular application is Loc's user interface. It has these pages:
 | `/`                     | Home: highlight rails (tonight, this weekend, near you, online) and a searchable, filterable event list                                         |
 | `/events/:id`           | Event detail: description, location, organizers, every upcoming date, per-date weather, photos and comments                                     |
 | `/organizers/:id`       | Organizer profile and their upcoming events                                                                                                     |
+| `/users/:id`            | A member's public profile: avatar (click for a larger view), display name, member since, bio and interests                                      |
 | `/register`             | Create an account with name, email and password, then "check your email"                                                                        |
 | `/verify-email`         | Opened from the verification or email-change email; verifies the account (or its new address) or offers a new link                              |
 | `/login`                | Log in with email and password, or resend verification for an unverified account                                                                |
 | `/forgot-password`      | Ask for a password reset link; always shows the same "check your email", whether or not the email has an account                                |
 | `/reset-password`       | Opened from the reset email; choose a new password, which signs out every session, or request a new link when this one is invalid or expired    |
 | `/me`                   | Signed in: the dashboard with saved events and followed organizers                                                                              |
-| `/me/settings/profile`  | Signed in: change the display name, pick a preset avatar, or upload a picture (cropped and zoomed in a round preview first) and remove it again |
+| `/me/settings/profile`  | Signed in: change the name, bio and interests, pick a preset avatar, or upload a picture (cropped and zoomed in a round preview), and remove it |
 | `/me/settings/security` | Signed in: change the email (the current one is shown) or the password                                                                          |
 | `/me/settings/account`  | Signed in: delete the account                                                                                                                   |
 | `/holding`              | Holding page from the earlier version of the site                                                                                               |
@@ -49,7 +50,7 @@ shows a new name or avatar without a reload. Preset avatars are served from
 Use `isAdmin()` for admin-only actions and `adminGuard` for admin routes. The backend
 still authorizes every request. Visitors see sign-up and login in the header; members
 and admins see only their avatar. It opens a small menu with their name and role,
-Account settings, Dashboard (`/me`, members only) and Log out; Escape or a click outside
+Account settings, My profile and Dashboard (`/me`) for members, and Log out; Escape or a click outside
 closes it. The admin account does not act as a member: it gets no save heart, follow
 button, comment or reply form, or Edit and Delete links on comments.
 Logging out keeps the visitor on a public page and opens the home page from a page
@@ -111,7 +112,8 @@ Anyone can read them. Signed-in members write comments, reply to top-level comme
 and edit or delete their own (the admin account only reads them); deleting asks to confirm first. Visitors get a link to log
 in instead of the form. A deleted comment that still has replies shows as "Comment
 deleted", authors of deleted accounts show as the API names them, and official replies
-carry an "Official" badge. API errors, such as text that is too long or posting too
+carry an "Official" badge. A member author's name and avatar link to their public profile;
+deleted users and official replies have no link. API errors, such as text that is too long or posting too
 often, show under the form. Members can report the event (next to the save button) or
 someone else's comment: a dialog asks for one of the fixed reasons and optional text,
 then says thanks. Errors, such as reporting too often, show in the dialog. Visitors and
@@ -139,10 +141,24 @@ circle: drag it (or use the arrow keys) and zoom to choose the part to keep. Onl
 square, 512 × 512 pixels, is uploaded, in the picked file's format. Clicking the avatar
 opens a larger view in a dialog.
 
+The About you form edits the bio and interests shown on the public profile. The bio is
+optional, up to 300 characters and without links. Interests are picked from the event
+tags, with the labels the tag filter uses: none, or 5 to 8. The form shows how many are
+picked and keeps Save disabled in between. The API's field errors show under the bio and
+the interests.
+
 Changing the password, changing the email and deleting the account each ask for the
 current password. A wrong one is shown under that field; the interceptor does not
 refresh the session for it, because the API answers it with `401` like an expired token.
 Deleting the account ends the session in the UI and opens the home page.
+
+### Public profile
+
+`/users/:id` is open to everyone. It shows the member's avatar, display name, the month
+they joined, their bio and their interests. Each interest links to the event list
+filtered by that tag. An empty bio or interest list is left out. Clicking the avatar
+opens a larger view in a dialog. A deleted or unknown account shows "This user no longer
+exists". The endpoint is in the [Member API](../backend/docs/member.md).
 
 ### Saved events
 
