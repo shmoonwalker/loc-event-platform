@@ -104,6 +104,90 @@ describe('NotificationsPage', () => {
     expect(unknown.textContent).toContain('New notification');
   });
 
+  it('shows saved event changes, reminders and new events with their own text and a link to the event', async () => {
+    const changed = (id: string, changes: string[], over = {}) =>
+      notification({
+        id,
+        type: 'SAVED_EVENT_CHANGED',
+        payload: { eventId: id, title: 'Jazz Night', changes, ...over },
+        replierName: null,
+        read: true,
+      });
+    const { items } = await open(
+      pageOf([
+        changed('moved', ['DATE', 'TIME'], {
+          startsAt: '2026-10-10T18:30:00Z',
+          previousStartsAt: '2026-10-09T18:00:00Z',
+        }),
+        changed('place', ['PLACE'], { startsAt: '2026-10-10T18:30:00Z' }),
+        changed('both', ['TIME', 'PLACE'], { startsAt: '2026-10-10T18:30:00Z' }),
+        changed('cancelled', ['CANCELLED'], { startsAt: '2026-10-10T18:30:00Z' }),
+        changed('hidden', ['HIDDEN']),
+        notification({
+          id: 'reminder',
+          type: 'SAVED_EVENT_REMINDER',
+          payload: { eventId: 'e5', title: 'Jazz Night', startsAt: '2026-10-10T18:30:00Z' },
+          replierName: null,
+        }),
+        notification({
+          id: 'new',
+          type: 'FOLLOWED_ORGANIZER_NEW_EVENT',
+          payload: {
+            eventId: 'e6',
+            title: 'Jazz Night',
+            startsAt: '2026-10-10T18:30:00Z',
+            organizerId: 'o1',
+            organizerName: 'Paradiso',
+          },
+          replierName: null,
+        }),
+      ]),
+    );
+    const text = items().map((li) => li.querySelector('a')?.textContent?.replace(/\s+/g, ' '));
+    const links = items().map((li) => li.querySelector('a')?.getAttribute('href'));
+
+    expect(text[0]).toContain(
+      'Jazz Night moved to Sat, 10 Oct 2026, 20:30 (was Fri, 9 Oct 2026, 20:00)',
+    );
+    expect(text[1]).toContain('Jazz Night has a new location');
+    expect(text[2]).toContain('Jazz Night moved to Sat, 10 Oct 2026, 20:30 and has a new location');
+    expect(text[3]).toContain('Jazz Night was cancelled');
+    expect(text[4]).toContain('Jazz Night is no longer available');
+    expect(text[5]).toContain('Jazz Night starts tomorrow at 20:30');
+    expect(text[6]).toContain('Paradiso has a new event: Jazz Night');
+    expect(links).toEqual([
+      '/events/moved',
+      '/events/place',
+      '/events/both',
+      '/events/cancelled',
+      '/events/hidden',
+      '/events/e5',
+      '/events/e6',
+    ]);
+  });
+
+  it('opening a new kind marks it read and opens the event page without a fragment', async () => {
+    const { http, items, settle } = await open(
+      pageOf([
+        notification({
+          id: 'n9',
+          type: 'SAVED_EVENT_REMINDER',
+          payload: { eventId: 'e9', title: 'Jazz Night', startsAt: '2026-10-10T18:30:00Z' },
+          replierName: null,
+        }),
+      ]),
+    );
+    items()[0].querySelector('a')!.click();
+
+    http
+      .expectOne('/api/me/notifications/n9/read')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(UNREAD).flush({ count: 0 });
+    await settle();
+
+    expect(TestBed.inject(Router).url).toBe('/events/e9');
+  });
+
   it('marks unread ones with a visible word, not only colour', async () => {
     const { el, items, button } = await open();
     const [unread, read] = items();
