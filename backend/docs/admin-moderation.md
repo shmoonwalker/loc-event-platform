@@ -98,6 +98,10 @@ to now on open reports whose `target_type` is `EVENT` and whose `target_id` is t
 show id. Comment reports, reports of other shows, and reports filed against an
 older event id are left open. Unhiding does not reopen reports.
 
+Hiding also tells members who saved the show, once per hide, with a
+`SAVED_EVENT_CHANGED` notification whose `changes` is `["HIDDEN"]` (see
+[Notifications](notifications.md)). Unhiding creates none.
+
 The publication row is never updated. Admin does not edit catalog facts.
 
 `GET /api/admin/hidden-events` is most recently hidden first:
