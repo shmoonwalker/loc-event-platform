@@ -9,6 +9,7 @@ import { CurrentUser } from '../../core/auth-api';
 import { authInterceptor } from '../../core/auth-interceptor';
 import { AuthSession } from '../../core/auth-session';
 import { DeleteAccount } from './delete-account';
+import { NotificationSettings } from './notification-settings';
 import { ProfileSettings } from './profile-settings';
 import { SecuritySettings } from './security-settings';
 import { SettingsPage } from './settings-page';
@@ -43,6 +44,7 @@ async function open(url = '/me/settings/security') {
             { path: '', pathMatch: 'full', redirectTo: 'profile' },
             { path: 'profile', component: ProfileSettings },
             { path: 'security', component: SecuritySettings },
+            { path: 'notifications', component: NotificationSettings },
             { path: 'account', component: DeleteAccount },
           ],
         },
@@ -294,6 +296,68 @@ describe('SettingsPage', () => {
     });
   });
 
+  describe('notifications', () => {
+    const SETTINGS = '/api/me/notification-settings';
+
+    async function openNotifications(enabled: boolean) {
+      const opened = await open('/me/settings/notifications');
+      opened.http.expectOne(SETTINGS).flush({ enabled: { COMMENT_REPLY: enabled } });
+      await opened.settle();
+      const toggle = () => opened.el.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+      return { ...opened, toggle };
+    }
+
+    it('is a section of its own with one labelled switch per type, as saved', async () => {
+      const { el, toggle } = await openNotifications(false);
+      const link = [...el.querySelectorAll('nav a')].find(
+        (a) => a.textContent?.trim() === 'Notifications',
+      );
+      expect(link?.getAttribute('aria-current')).toBe('page');
+      expect(toggle().textContent).toContain('Replies to my comments');
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('saves a switch at once and says so', async () => {
+      const { http, section, toggle, settle } = await openNotifications(true);
+      toggle().click();
+
+      const req = http.expectOne(SETTINGS);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ enabled: { COMMENT_REPLY: false } });
+      req.flush({ enabled: { COMMENT_REPLY: false } });
+      await settle();
+
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(section('Notifications').querySelector('[role="status"]')?.textContent).toContain(
+        'Saved.',
+      );
+    });
+
+    it('keeps the switch as it was when saving fails', async () => {
+      const { http, section, toggle, settle } = await openNotifications(true);
+      toggle().click();
+      http.expectOne(SETTINGS).flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      expect(section('Notifications').querySelector('[role="alert"]')?.textContent).toContain(
+        "We couldn't save this change.",
+      );
+    });
+
+    it('shows the error state when the settings cannot load, and tries again', async () => {
+      const { harness, http, el, settle } = await open('/me/settings/notifications');
+      http.expectOne(SETTINGS).flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      el.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+      harness.detectChanges();
+      http.expectOne(SETTINGS).flush({ enabled: { COMMENT_REPLY: true } });
+      await settle();
+      expect(el.querySelector('button[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
+    });
+  });
+
   describe('deletion', () => {
     const button = (el: HTMLElement, label: string) =>
       [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
@@ -388,6 +452,7 @@ describe('account settings routes', () => {
     http.expectOne('/api/cities').flush([]);
     // The profile section loads the tags members pick their interests from.
     http.match('/api/events/filter-options').forEach((req) => req.flush({ tags: [] }));
+    http.expectOne('/api/me/notifications/unread-count').flush({ count: 0 });
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe(to);

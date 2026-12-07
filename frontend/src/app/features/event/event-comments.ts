@@ -1,9 +1,17 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, ViewportScroller } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AdminApi } from '../../core/admin-api';
 import { AuthSession } from '../../core/auth-session';
@@ -78,6 +86,21 @@ export class EventComments {
   protected readonly sendEdit = (body: string) => this.api.edit(this.editing()!, body);
 
   protected readonly when = (iso: string) => formatWhen(iso, iso);
+
+  /** The URL's #comment-… (a notification's link), scrolled to once the comments have loaded. */
+  private readonly fragment = toSignal(inject(ActivatedRoute).fragment);
+  private readonly scroller = inject(ViewportScroller);
+  private scrolledTo: string | null = null;
+
+  constructor() {
+    // The router scrolls to a fragment when navigation ends, before the comments exist.
+    afterRenderEffect(() => {
+      const target = this.fragment();
+      if (!this.result() || !target || target === this.scrolledTo) return;
+      this.scrolledTo = target;
+      this.scroller.scrollToAnchor(target);
+    });
+  }
 
   /** A new comment is newest, so it shows on the first page. */
   protected posted(): void {

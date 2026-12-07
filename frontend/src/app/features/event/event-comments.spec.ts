@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { ViewportScroller } from '@angular/common';
 import { AuthSession } from '../../core/auth-session';
 import { CommentPage, EventComment } from '../../core/models';
 import { EventComments } from './event-comments';
@@ -391,5 +392,25 @@ describe('EventComments', () => {
     el.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     fixture.detectChanges();
     http.expectOne(LIST).flush(thread);
+  });
+
+  it('gives every comment and reply an id and scrolls to the one in the URL once loaded', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    await TestBed.inject(Router).navigateByUrl('/#comment-r1');
+    const scroll = vi.spyOn(TestBed.inject(ViewportScroller), 'scrollToAnchor');
+    const fixture = TestBed.createComponent(EventComments);
+    fixture.componentRef.setInput('eventId', 'e1');
+    fixture.detectChanges();
+    expect(scroll).not.toHaveBeenCalled();
+
+    TestBed.inject(HttpTestingController).expectOne(LIST).flush(thread);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('#comment-c1')?.textContent).toContain('Is there parking?');
+    expect(el.querySelector('#comment-r1')?.textContent).toContain('Yes, behind the venue');
+    expect(scroll).toHaveBeenCalledExactlyOnceWith('comment-r1');
   });
 });

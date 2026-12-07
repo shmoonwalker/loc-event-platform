@@ -9,6 +9,8 @@ import { authGuard } from '../core/auth-guard';
 import { AuthSession } from '../core/auth-session';
 import { SiteHeader } from './site-header';
 
+const UNREAD = '/api/me/notifications/unread-count';
+
 @Component({ template: 'Home' })
 class HomeStub {}
 
@@ -16,7 +18,7 @@ class HomeStub {}
  * Shows the header as the page itself: on a public page (an event) or on a page for members only,
  * so the tests can see where logout leaves the visitor.
  */
-async function open(role: CurrentUser['role'] | null, url = '/events/1') {
+async function open(role: CurrentUser['role'] | null, url = '/events/1', unread = 0) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -47,12 +49,15 @@ async function open(role: CurrentUser['role'] | null, url = '/events/1') {
   const harness = await RouterTestingHarness.create(url);
   http.expectOne((req) => req.url === '/api/cities').flush([]);
   harness.detectChanges();
+  if (role === 'USER') http.expectOne(UNREAD).flush({ count: unread });
+  harness.detectChanges();
 
   const el = () => harness.routeNativeElement!;
   const button = (label: string) =>
     [...el().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
   const loginLink = () =>
     [...el().querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Log in');
+  const bell = () => el().querySelector<HTMLAnchorElement>('a[href="/me/notifications"]');
   const menuButton = () => el().querySelector<HTMLButtonElement>('button[aria-expanded]');
   const menu = () => el().querySelector('#account-menu');
   const toggleMenu = () => {
@@ -60,7 +65,7 @@ async function open(role: CurrentUser['role'] | null, url = '/events/1') {
     harness.detectChanges();
   };
 
-  return { harness, http, session, el, button, loginLink, menuButton, menu, toggleMenu };
+  return { harness, http, session, el, button, loginLink, bell, menuButton, menu, toggleMenu };
 }
 
 describe('SiteHeader', () => {
@@ -89,6 +94,37 @@ describe('SiteHeader', () => {
   it('gives the admin account no feedback link', async () => {
     const { el } = await open('ADMIN');
     expect(el().querySelector('a[href="/feedback"]')).toBeNull();
+  });
+
+  it('shows a member the notifications bell, without a count when nothing is unread', async () => {
+    const { bell } = await open('USER');
+    expect(bell()?.getAttribute('aria-label')).toBe('Notifications');
+    expect(bell()?.textContent?.trim()).toBe('');
+  });
+
+  it('puts the unread count on the bell and in its label', async () => {
+    const { bell } = await open('USER', '/events/1', 3);
+    expect(bell()?.getAttribute('aria-label')).toBe('Notifications, 3 unread');
+    expect(bell()?.textContent?.trim()).toBe('3');
+  });
+
+  it('shows 9+ above nine unread, with the real number in the label', async () => {
+    const { bell } = await open('USER', '/events/1', 12);
+    expect(bell()?.getAttribute('aria-label')).toBe('Notifications, 12 unread');
+    expect(bell()?.textContent?.trim()).toBe('9+');
+  });
+
+  it.each([null, 'ADMIN'] as const)('gives %s no bell and asks for no count', async (role) => {
+    const { http, bell } = await open(role);
+    expect(bell()).toBeNull();
+    http.expectNone(UNREAD);
+  });
+
+  it('removes the bell when the session ends', async () => {
+    const { harness, session, bell } = await open('USER', '/events/1', 2);
+    session.end();
+    harness.detectChanges();
+    expect(bell()).toBeNull();
   });
 
   it('shows only the avatar while signed in, with a closed menu', async () => {

@@ -2,22 +2,24 @@
 
 This Angular application is Loc's user interface. It has these pages:
 
-| Route                   | Page                                                                                                                                            |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                     | Home: highlight rails (tonight, this weekend, near you, online) and a searchable, filterable event list                                         |
-| `/events/:id`           | Event detail: description, location, organizers, every upcoming date, per-date weather, photos and comments                                     |
-| `/organizers/:id`       | Organizer profile and their upcoming events                                                                                                     |
-| `/users/:id`            | A member's public profile: avatar (click for a larger view), display name, member since, bio and interests                                      |
-| `/register`             | Create an account with name, email and password, then "check your email"                                                                        |
-| `/verify-email`         | Opened from the verification or email-change email; verifies the account (or its new address) or offers a new link                              |
-| `/login`                | Log in with email and password, or resend verification for an unverified account                                                                |
-| `/forgot-password`      | Ask for a password reset link; always shows the same "check your email", whether or not the email has an account                                |
-| `/reset-password`       | Opened from the reset email; choose a new password, which signs out every session, or request a new link when this one is invalid or expired    |
-| `/me`                   | Signed in: the dashboard with saved events and followed organizers                                                                              |
-| `/me/settings/profile`  | Signed in: change the name, bio and interests, pick a preset avatar, or upload a picture (cropped and zoomed in a round preview), and remove it |
-| `/me/settings/security` | Signed in: change the email (the current one is shown) or the password                                                                          |
-| `/me/settings/account`  | Signed in: delete the account                                                                                                                   |
-| `/holding`              | Holding page from the earlier version of the site                                                                                               |
+| Route                        | Page                                                                                                                                            |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                          | Home: highlight rails (tonight, this weekend, near you, online) and a searchable, filterable event list                                         |
+| `/events/:id`                | Event detail: description, location, organizers, every upcoming date, per-date weather, photos and comments                                     |
+| `/organizers/:id`            | Organizer profile and their upcoming events                                                                                                     |
+| `/users/:id`                 | A member's public profile: avatar (click for a larger view), display name, member since, bio and interests                                      |
+| `/register`                  | Create an account with name, email and password, then "check your email"                                                                        |
+| `/verify-email`              | Opened from the verification or email-change email; verifies the account (or its new address) or offers a new link                              |
+| `/login`                     | Log in with email and password, or resend verification for an unverified account                                                                |
+| `/forgot-password`           | Ask for a password reset link; always shows the same "check your email", whether or not the email has an account                                |
+| `/reset-password`            | Opened from the reset email; choose a new password, which signs out every session, or request a new link when this one is invalid or expired    |
+| `/me`                        | Signed in: the dashboard with saved events and followed organizers                                                                              |
+| `/me/notifications`          | Signed in: replies to the member's comments, newest first, with mark read and mark all read                                                     |
+| `/me/settings/profile`       | Signed in: change the name, bio and interests, pick a preset avatar, or upload a picture (cropped and zoomed in a round preview), and remove it |
+| `/me/settings/security`      | Signed in: change the email (the current one is shown) or the password                                                                          |
+| `/me/settings/notifications` | Signed in: turn each notification type on or off                                                                                                |
+| `/me/settings/account`       | Signed in: delete the account                                                                                                                   |
+| `/holding`                   | Holding page from the earlier version of the site                                                                                               |
 
 The list's filters are picked from menus: date (a preset or your own date range), time
 of day (morning, afternoon, evening or late night), one city, and any number of
@@ -49,9 +51,9 @@ shows a new name or avatar without a reload. Preset avatars are served from
 
 Use `isAdmin()` for admin-only actions and `adminGuard` for admin routes. The backend
 still authorizes every request. Visitors see sign-up and login in the header; members
-and admins see only their avatar. It opens a small menu with their name and role,
-Account settings, My profile and Dashboard (`/me`) for members, and Log out; Escape or a click outside
-closes it. The admin account does not act as a member: it gets no save heart, follow
+see a notifications bell and their avatar, admins only their avatar. The avatar opens a
+small menu with their name and role, Account settings, My profile and Dashboard (`/me`)
+for members, and Log out; Escape or a click outside closes it. The admin account does not act as a member: it gets no save heart, follow
 button, comment or reply form, or Edit and Delete links on comments.
 Logging out keeps the visitor on a public page and opens the home page from a page
 that needs an account (`needsAccount()` checks the route's guards). Google sign-in
@@ -133,8 +135,9 @@ report a photo that isn't theirs. The admin account does not add or report photo
 
 ### Account settings
 
-`/me/settings` is one page with the sections Profile, Sign-in & security and Account
-listed on the left (above the section on small screens); each section has its own URL.
+`/me/settings` is one page with the sections Profile, Sign-in & security, Notifications
+and Account listed on the left (above the section on small screens); each section has its
+own URL.
 `/me/profile` and `/me/account` redirect to it. The email form shows the current address
 and refuses it as the new one. A picked avatar picture is drawn on a canvas inside a
 circle: drag it (or use the arrow keys) and zoom to choose the part to keep. Only that
@@ -159,6 +162,24 @@ they joined, their bio and their interests. Each interest links to the event lis
 filtered by that tag. An empty bio or interest list is left out. Clicking the avatar
 opens a larger view in a dialog. A deleted or unknown account shows "This user no longer
 exists". The endpoint is in the [Member API](../backend/docs/member.md).
+
+### Notifications
+
+A member gets a notification when someone else replies to their comment. The bell in the
+header links to `/me/notifications` and shows the unread count ("9+" above nine; none at
+zero); its label says the count. `UnreadNotifications` keeps that count for the header and
+the page: it loads when a member account starts, every minute while the tab is visible,
+when the tab becomes visible again, and right after marking notifications read. Nothing
+is asked while the tab is hidden, signed out or for the admin account.
+
+The page lists notifications newest first, one page at a time. Unread ones carry a "New"
+label and a Mark as read button; Mark all as read appears while anything is unread.
+Opening a notification marks it read and opens the event at the reply (comments and
+replies have `comment-{id}` element ids, scrolled to once the comments load). A reply on a
+later comments page, or one that was removed, just opens the event. The Notifications
+section of the account settings has one switch per type ("Replies to my comments"); a
+click saves it at once and says "Saved." or that it failed. The endpoints are in
+[Notifications](../backend/docs/notifications.md).
 
 ### Saved events
 

@@ -81,6 +81,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/me/me-page').then((m) => m.MePage),
       },
       {
+        path: 'me/notifications',
+        title: 'Notifications – Loc',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/me/notifications-page').then((m) => m.NotificationsPage),
+      },
+      {
         path: 'me/settings',
         canActivate: [authGuard],
         loadComponent: () => import('./features/account/settings-page').then((m) => m.SettingsPage),
@@ -97,6 +104,14 @@ export const routes: Routes = [
             title: 'Sign-in & security – Account settings – Loc',
             loadComponent: () =>
               import('./features/account/security-settings').then((m) => m.SecuritySettings),
+          },
+          {
+            path: 'notifications',
+            title: 'Notifications – Account settings – Loc',
+            loadComponent: () =>
+              import('./features/account/notification-settings').then(
+                (m) => m.NotificationSettings,
+              ),
           },
           {
             path: 'account',

@@ -6,10 +6,14 @@ import { EventsApi } from '../core/events-api';
 import { HomeCity } from '../core/home-city';
 import { valueOf } from '../core/resource';
 import { ThemeService } from '../core/theme';
+import { UnreadNotifications } from '../core/unread-notifications';
 import { IconComponent } from '../shared/icon/icon';
 import { AccountMenu } from './account-menu';
 
-/** Brand, "Your city" picker (drives the Near-you rail), theme switch and the account menu (or sign-up and login). */
+/**
+ * Brand, "Your city" picker (drives the Near-you rail), theme switch, the notifications bell for members
+ * and the account menu (or sign-up and login).
+ */
 @Component({
   selector: 'app-site-header',
   imports: [RouterLink, IconComponent, AccountMenu],
@@ -20,6 +24,7 @@ export class SiteHeader {
   protected readonly homeCity = inject(HomeCity);
   protected readonly theme = inject(ThemeService);
   protected readonly session = inject(AuthSession);
+  protected readonly unread = inject(UnreadNotifications);
 
   // rxResource = "run this Observable, expose value/loading/error as signals". No params => runs once.
   private readonly cities = rxResource({ stream: () => this.api.cities() });

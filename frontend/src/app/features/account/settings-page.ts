@@ -14,6 +14,7 @@ export class SettingsPage {
   protected readonly sections = [
     { path: 'profile', label: 'Profile' },
     { path: 'security', label: 'Sign-in & security' },
+    { path: 'notifications', label: 'Notifications' },
     { path: 'account', label: 'Account' },
   ];
 }
