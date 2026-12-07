@@ -36,6 +36,9 @@ Styling uses Tailwind CSS v4. The design tokens (light and dark) are CSS variabl
 
 `AuthSession.start(accessToken)` loads `/api/auth/me`; sign-in callers subscribe before
 opening the app. `refresh()` uses the same path on startup and after an expired token.
+When that refresh fails the session is over: on a public page the call is retried without
+a token, so the page loads as a guest and the header shows the signed-out state; on a
+page that needs an account (`needsAccount()`) the visitor goes to `/login`.
 The header reads `currentUser` for the avatar, display name and role, and logout clears
 both the token and account. Neither is persisted in browser storage. The profile settings
 hand each account the profile API returns to `AuthSession.update()`, so the header
