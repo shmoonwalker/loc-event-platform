@@ -7,9 +7,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import nl.loc.backend.admin.repository.AdminReportRepository;
 import nl.loc.backend.photo.dto.EventPhotoResponse;
+import nl.loc.backend.photo.dto.PhotoPage;
 import nl.loc.backend.photo.dto.PhotoUploader;
 import nl.loc.backend.photo.model.EventPhoto;
 import nl.loc.backend.photo.model.PhotoStatus;
@@ -18,6 +20,7 @@ import nl.loc.backend.photo.repository.EventPhotoQueryRepository;
 import nl.loc.backend.photo.repository.EventPhotoQueryRepository.PhotoView;
 import nl.loc.backend.photo.repository.EventPhotoRepository;
 import nl.loc.backend.user.model.UserAccount;
+import nl.loc.backend.user.repository.FollowedOrganizerRepository;
 import nl.loc.backend.user.repository.UserAccountRepository;
 import nl.loc.backend.user.service.AccountNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -42,6 +45,7 @@ public class EventPhotoService {
     private final EventPhotoRepository eventPhotoRepository;
     private final EventPhotoQueryRepository eventPhotoQueryRepository;
     private final UserAccountRepository userAccountRepository;
+    private final FollowedOrganizerRepository followedOrganizerRepository;
     private final AdminReportRepository adminReportRepository;
     private final EventPhotoImages eventPhotoImages;
     private final EventPhotoStorage eventPhotoStorage;
@@ -53,6 +57,7 @@ public class EventPhotoService {
     public EventPhotoService(EventPhotoRepository eventPhotoRepository,
                              EventPhotoQueryRepository eventPhotoQueryRepository,
                              UserAccountRepository userAccountRepository,
+                             FollowedOrganizerRepository followedOrganizerRepository,
                              AdminReportRepository adminReportRepository,
                              EventPhotoImages eventPhotoImages,
                              EventPhotoStorage eventPhotoStorage,
@@ -63,6 +68,7 @@ public class EventPhotoService {
         this.eventPhotoRepository = eventPhotoRepository;
         this.eventPhotoQueryRepository = eventPhotoQueryRepository;
         this.userAccountRepository = userAccountRepository;
+        this.followedOrganizerRepository = followedOrganizerRepository;
         this.adminReportRepository = adminReportRepository;
         this.eventPhotoImages = eventPhotoImages;
         this.eventPhotoStorage = eventPhotoStorage;
@@ -99,9 +105,28 @@ public class EventPhotoService {
     }
 
     @Transactional(readOnly = true)
-    public List<EventPhotoResponse> approved(UUID eventId) {
-        UUID showId = openShow(eventId);
-        return eventPhotoQueryRepository.approved(showId).stream().map(this::response).toList();
+    public PhotoPage approved(UUID eventId, int page, int size) {
+        UUID showId = eventPhotoQueryRepository.findVisibleShow(eventId).orElseThrow(this::eventNotFound);
+        long total = eventPhotoQueryRepository.countShowAlbum(showId);
+        return page(page, size, total, () -> eventPhotoQueryRepository.showAlbum(showId, size, (long) page * size));
+    }
+
+    @Transactional(readOnly = true)
+    public PhotoPage organizerApproved(UUID organizerId, int page, int size) {
+        if (!followedOrganizerRepository.organizerExists(organizerId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Organizer not found.");
+        }
+        long total = eventPhotoQueryRepository.countOrganizerAlbum(organizerId);
+        return page(page, size, total,
+                () -> eventPhotoQueryRepository.organizerAlbum(organizerId, size, (long) page * size));
+    }
+
+    private PhotoPage page(int page, int size, long total, Supplier<List<PhotoView>> items) {
+        if (total == 0) {
+            return new PhotoPage(page, size, 0, 0, List.of());
+        }
+        return new PhotoPage(page, size, total, (int) Math.ceil(total / (double) size),
+                items.get().stream().map(this::response).toList());
     }
 
     @Transactional(readOnly = true)
@@ -212,8 +237,11 @@ public class EventPhotoService {
     }
 
     private UUID openShow(UUID eventId) {
-        return eventPhotoQueryRepository.findOpenShow(eventId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found."));
+        return eventPhotoQueryRepository.findOpenShow(eventId).orElseThrow(this::eventNotFound);
+    }
+
+    private ResponseStatusException eventNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found.");
     }
 
     private EventPhoto photoOnShow(UUID photoId, UUID showId) {

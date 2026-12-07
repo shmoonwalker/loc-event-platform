@@ -9,7 +9,7 @@ import nl.loc.backend.photo.model.PhotoStatus;
 public record EventPhotoResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
         @Schema(description = "Show id.", requiredMode = Schema.RequiredMode.REQUIRED) UUID eventId,
-        @Schema(description = "Title of the show. May be absent on the public list.") String eventTitle,
+        @Schema(description = "Title of this photo's show.") String eventTitle,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) PhotoStatus status,
         @Schema(description = "JPEG for a card. A relative file route, or a public URL once approved.",
                 requiredMode = Schema.RequiredMode.REQUIRED) String cardUrl,
