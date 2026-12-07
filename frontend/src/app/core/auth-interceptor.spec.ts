@@ -1,9 +1,14 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { authGuard } from './auth-guard';
 import { authInterceptor } from './auth-interceptor';
 import { AuthSession } from './auth-session';
+
+@Component({ template: '' })
+class PageStub {}
 
 const NEW_TOKEN = { accessToken: 'new-token', tokenType: 'Bearer', expiresIn: 900 };
 
@@ -12,7 +17,10 @@ function setup(token: string | null) {
     providers: [
       provideHttpClient(withInterceptors([authInterceptor])),
       provideHttpClientTesting(),
-      provideRouter([]),
+      provideRouter([
+        { path: 'events', component: PageStub },
+        { path: 'me', component: PageStub, canActivate: [authGuard] },
+      ]),
     ],
   });
   const session = TestBed.inject(AuthSession);
@@ -25,6 +33,9 @@ function setup(token: string | null) {
     http: TestBed.inject(HttpTestingController),
   };
 }
+
+// navigateByUrl is mocked in setup; the original opens a real page for the route guards to be checked.
+const openPage = (url: string) => Router.prototype.navigateByUrl.call(TestBed.inject(Router), url);
 
 describe('authInterceptor', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
@@ -99,8 +110,9 @@ describe('authInterceptor', () => {
     http.expectOne('/api/events').flush({});
   });
 
-  it('a failed refresh ends the session and sends the visitor to login', () => {
+  it('a failed refresh on a page that needs an account ends the session and sends the visitor to login and back', async () => {
     const { client, http, navigate, session } = setup('expired-token');
+    await openPage('/me');
     let status: number | undefined;
     client.get('/api/auth/me').subscribe({ error: (err) => (status = err.status) });
 
@@ -108,8 +120,40 @@ describe('authInterceptor', () => {
     http.expectOne('/api/auth/refresh').flush(null, { status: 400, statusText: 'Bad Request' });
 
     expect(session.loggedIn()).toBe(false);
-    expect(navigate).toHaveBeenCalledWith('/login');
+    expect(String(navigate.mock.calls[0][0])).toBe('/login?returnUrl=%2Fme');
     expect(status).toBe(401);
+  });
+
+  it('a failed refresh on a public page ends the session and retries the call as a guest', async () => {
+    const { client, http, navigate, session } = setup('expired-token');
+    await openPage('/events');
+    let body: unknown;
+    client.get('/api/events').subscribe((b) => (body = b));
+
+    http.expectOne('/api/events').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/auth/refresh').flush(null, { status: 400, statusText: 'Bad Request' });
+    const retry = http.expectOne('/api/events');
+    expect(retry.request.headers.has('Authorization')).toBe(false);
+    retry.flush([]);
+
+    expect(body).toEqual([]);
+    expect(session.loggedIn()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('does not refresh again when the guest retry is refused too', async () => {
+    const { client, http, navigate } = setup('expired-token');
+    await openPage('/events');
+    let status: number | undefined;
+    client.get('/api/events').subscribe({ error: (err) => (status = err.status) });
+
+    http.expectOne('/api/events').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/auth/refresh').flush(null, { status: 400, statusText: 'Bad Request' });
+    http.expectOne('/api/events').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    http.expectNone('/api/auth/refresh');
+    expect(status).toBe(401);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('refreshes only once: a second 401 goes back to the caller', () => {
