@@ -4,10 +4,14 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UuidGenerator;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -48,6 +52,13 @@ public class UserAccount {
     @Column(name = "avatar_key")
     private String avatarKey;
 
+    private String bio;
+
+    // event tag slugs
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false)
+    private List<String> interests = new ArrayList<>();
+
     public UserAccount(String email, String displayName, String passwordHash, Instant createdAt) {
         this.email = normalizeEmail(email);
         this.displayName = displayName.trim();
@@ -83,6 +94,16 @@ public class UserAccount {
 
     public void changeDisplayName(String newDisplayName) {
         this.displayName = newDisplayName.trim();
+    }
+
+    /** Stores the bio trimmed; blank removes it. */
+    public void changeBio(String newBio) {
+        String trimmed = newBio.trim();
+        this.bio = trimmed.isEmpty() ? null : trimmed;
+    }
+
+    public void changeInterests(List<String> tagSlugs) {
+        this.interests = new ArrayList<>(tagSlugs);
     }
 
     /** Also removes the uploaded picture, so the chosen preset shows; returns the removed key. */

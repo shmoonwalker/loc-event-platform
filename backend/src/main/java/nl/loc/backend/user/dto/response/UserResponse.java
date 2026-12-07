@@ -1,6 +1,7 @@
 package nl.loc.backend.user.dto.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
 import java.util.UUID;
 import nl.loc.backend.user.model.AvatarPreset;
 import nl.loc.backend.user.model.Role;
@@ -29,10 +30,17 @@ public record UserResponse(
 
         @Schema(description = "Preset avatar of the account, shown when there is no uploaded picture.",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        AvatarPreset avatarPreset) {
+        AvatarPreset avatarPreset,
+
+        @Schema(description = "Plain text bio shown on the public profile. Null when there is none.")
+        String bio,
+
+        @Schema(description = "Event tag values (slugs) the member likes, in the order picked. Empty when none.",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        List<String> interests) {
 
     public static UserResponse from(UserAccount account, String avatarUrl) {
         return new UserResponse(account.getId(), account.getEmail(), account.getDisplayName(), account.getRole(),
-                avatarUrl, account.getAvatarPreset());
+                avatarUrl, account.getAvatarPreset(), account.getBio(), account.getInterests());
     }
 }

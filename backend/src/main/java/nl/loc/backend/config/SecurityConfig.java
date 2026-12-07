@@ -33,7 +33,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/home", "/api/events", "/api/events/filter-options", "/api/cities",
                                 "/api/events/*", "/api/organizers/*", "/api/categories", "/api/tags").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/events/*/comments").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/events/*/comments", "/api/users/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/events/*/photos", "/api/events/*/photos/*/file").permitAll()
                         // member actions; the admin account manages the platform and does not act as a member
                         .requestMatchers(HttpMethod.POST, "/api/events/*/comments", "/api/comments/*/replies").hasRole("USER")

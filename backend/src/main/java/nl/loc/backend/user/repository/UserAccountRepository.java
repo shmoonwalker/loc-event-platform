@@ -3,6 +3,7 @@ package nl.loc.backend.user.repository;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import nl.loc.backend.user.model.Role;
 import nl.loc.backend.user.model.UserAccount;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -18,6 +19,9 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
     boolean existsByEmail(String email);
 
     Optional<UserAccount> findByEmail(String email);
+
+    // only verified members have a public profile
+    Optional<UserAccount> findByIdAndRoleAndEmailVerifiedAtIsNotNull(UUID id, Role role);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<UserAccount> findForLoginByEmail(String email);
