@@ -304,13 +304,13 @@ public class CatalogImportService {
     }
 
     /** Local tags need no API call, so every event gets them from its categories and source classification. */
-    private void syncLocalTags(CatalogEvent event, List<Category> categories, List<ContentTag> sourceTags) {
+    void syncLocalTags(CatalogEvent event, List<Category> categories, List<ContentTag> sourceTags) {
         Set<ContentTag> tags = new java.util.LinkedHashSet<>();
         for (Category category : CategoryAssignment.resolve(categories)) {
             ContentTag.fromCategory(category).ifPresent(tags::add);
         }
-        if (sourceTags != null) tags.addAll(sourceTags);
         tagRepository.replaceCategoryTags(event.getId(), List.copyOf(tags));
+        tagRepository.replaceSourceTags(event.getId(), sourceTags == null ? List.of() : List.copyOf(sourceTags));
     }
 
     @Transactional
