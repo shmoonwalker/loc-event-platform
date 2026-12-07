@@ -207,6 +207,7 @@ class AdminCommentHttpTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.body").value("Yes, behind the venue"))
                 .andExpect(jsonPath("$.official").value(true))
+                .andExpect(jsonPath("$.author.id").doesNotExist())
                 .andExpect(jsonPath("$.author.displayName").value("Ada"))
                 .andExpect(jsonPath("$.mine").value(true))
                 .andExpect(jsonPath("$.replies").isEmpty());
@@ -215,6 +216,7 @@ class AdminCommentHttpTest {
                 .andExpect(jsonPath("$.items[0].official").value(false))
                 .andExpect(jsonPath("$.items[0].replies[0].official").value(true))
                 .andExpect(jsonPath("$.items[0].replies[0].body").value("Yes, behind the venue"))
+                .andExpect(jsonPath("$.items[0].replies[0].author.id").doesNotExist())
                 .andExpect(jsonPath("$.items[0].replies[0].author.displayName").value("Ada"));
         perform(get("/api/events/{id}/comments", SHOW_ID), adminToken())
                 .andExpect(jsonPath("$.items[0].replies[0].mine").value(true));

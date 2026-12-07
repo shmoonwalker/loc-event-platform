@@ -158,6 +158,7 @@ Unverified and admin accounts also answer `404`. An id that is not a UUID gets `
 - Editing or deleting someone else's comment answers `404`, not `403`, so the API never
   confirms it exists.
 - When the account is deleted, the comment stays and `author.displayName` is `Deleted user`.
+- `author.id` opens the author's public profile at `/api/users/{id}`. It is `null` for `Deleted user` and for official admin replies, which have no profile.
 - `author.avatarUrl` is the same as `avatarUrl` on the account: the uploaded picture, or else the preset. It is `null` for `Deleted user`.
 - Posting comments and replies shares one rate limit per member (`comment` policy,
   5 per minute): over it, `429` with `Retry-After`. Editing is not limited.
@@ -168,10 +169,10 @@ Unverified and admin accounts also answer `404`. An id that is not a UUID gets `
   "page": 0, "size": 20, "totalElements": 1, "totalPages": 1,
   "items": [
     {
-      "id": "…", "author": { "displayName": "Anouk", "avatarUrl": "/avatars/sun.svg" }, "body": "Is there parking?",
+      "id": "…", "author": { "id": "…", "displayName": "Anouk", "avatarUrl": "/avatars/sun.svg" }, "body": "Is there parking?",
       "official": false, "deleted": false, "mine": false,
       "createdAt": "2030-06-01T10:00:00Z", "editedAt": null,
-      "replies": [ { "id": "…", "author": { "displayName": "Bram", "avatarUrl": "https://images-loc.shadibuilds.dev/avatars/…/….jpg" }, "body": "Yes, behind the venue", "...": "…", "replies": [] } ]
+      "replies": [ { "id": "…", "author": { "id": "…", "displayName": "Bram", "avatarUrl": "https://images-loc.shadibuilds.dev/avatars/…/….jpg" }, "body": "Yes, behind the venue", "...": "…", "replies": [] } ]
     }
   ]
 }
