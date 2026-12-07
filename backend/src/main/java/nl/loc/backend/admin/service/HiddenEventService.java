@@ -8,6 +8,7 @@ import java.util.UUID;
 import nl.loc.backend.admin.dto.HiddenEventResponse;
 import nl.loc.backend.admin.repository.AdminReportRepository;
 import nl.loc.backend.admin.repository.HiddenEventRepository;
+import nl.loc.backend.notification.service.CatalogNotificationService;
 import nl.loc.backend.user.repository.UserAccountRepository;
 import nl.loc.backend.user.service.AccountNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -21,17 +22,23 @@ public class HiddenEventService {
     private final HiddenEventRepository hiddenEventRepository;
     private final AdminReportRepository adminReportRepository;
     private final UserAccountRepository userAccountRepository;
+    private final CatalogNotificationService catalogNotificationService;
     private final Clock clock;
 
     public HiddenEventService(HiddenEventRepository hiddenEventRepository, AdminReportRepository adminReportRepository,
-                              UserAccountRepository userAccountRepository, Clock clock) {
+                              UserAccountRepository userAccountRepository,
+                              CatalogNotificationService catalogNotificationService, Clock clock) {
         this.hiddenEventRepository = hiddenEventRepository;
         this.adminReportRepository = adminReportRepository;
         this.userAccountRepository = userAccountRepository;
+        this.catalogNotificationService = catalogNotificationService;
         this.clock = clock;
     }
 
-    /** Also closes open EVENT reports of the show. Hiding again keeps the first row and closes any new ones. */
+    /**
+     * Also closes open EVENT reports of the show and tells members who saved it. Hiding again keeps the first row,
+     * closes any new reports and notifies nobody twice.
+     */
     @Transactional
     public void hide(UUID adminId, UUID eventId, String reason) {
         requireAccount(adminId);
@@ -39,6 +46,7 @@ public class HiddenEventService {
         OffsetDateTime hiddenAt = now();
         hiddenEventRepository.hide(showId, adminId, reason.trim(), hiddenAt);
         adminReportRepository.resolveOpenEventReports(showId, adminId, hiddenAt);
+        catalogNotificationService.eventHidden(showId);
     }
 
     /** Does not reopen reports closed when the event was hidden. */

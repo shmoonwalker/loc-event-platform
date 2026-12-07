@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import nl.loc.backend.notification.dto.NotificationPage;
@@ -77,7 +78,8 @@ public class NotificationService {
     // Looked up on read, not stored: a new display name shows, and a deleted account's name is gone.
     private Map<UUID, String> replierNames(List<Notification> notifications) {
         Map<UUID, UUID> authorByReply = new HashMap<>();
-        commentRepository.findAllById(notifications.stream().map(n -> n.getPayload().replyId()).toList())
+        commentRepository.findAllById(notifications.stream().map(n -> n.getPayload().replyId())
+                        .filter(Objects::nonNull).toList())
                 .forEach(reply -> {
                     if (reply.getUserId() != null) {
                         authorByReply.put(reply.getId(), reply.getUserId());
