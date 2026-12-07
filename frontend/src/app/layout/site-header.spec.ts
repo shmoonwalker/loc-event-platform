@@ -96,6 +96,37 @@ describe('SiteHeader', () => {
     expect(el().querySelector('a[href="/feedback"]')).toBeNull();
   });
 
+  it('shows a member the notifications bell, without a count when nothing is unread', async () => {
+    const { bell } = await open('USER');
+    expect(bell()?.getAttribute('aria-label')).toBe('Notifications');
+    expect(bell()?.textContent?.trim()).toBe('');
+  });
+
+  it('puts the unread count on the bell and in its label', async () => {
+    const { bell } = await open('USER', '/events/1', 3);
+    expect(bell()?.getAttribute('aria-label')).toBe('Notifications, 3 unread');
+    expect(bell()?.textContent?.trim()).toBe('3');
+  });
+
+  it('shows 9+ above nine unread, with the real number in the label', async () => {
+    const { bell } = await open('USER', '/events/1', 12);
+    expect(bell()?.getAttribute('aria-label')).toBe('Notifications, 12 unread');
+    expect(bell()?.textContent?.trim()).toBe('9+');
+  });
+
+  it.each([null, 'ADMIN'] as const)('gives %s no bell and asks for no count', async (role) => {
+    const { http, bell } = await open(role);
+    expect(bell()).toBeNull();
+    http.expectNone(UNREAD);
+  });
+
+  it('removes the bell when the session ends', async () => {
+    const { harness, session, bell } = await open('USER', '/events/1', 2);
+    session.end();
+    harness.detectChanges();
+    expect(bell()).toBeNull();
+  });
+
   it('shows only the avatar while signed in, with a closed menu', async () => {
     const { el, loginLink, menuButton, menu } = await open('USER');
 
