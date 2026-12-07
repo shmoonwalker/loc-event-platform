@@ -4,7 +4,7 @@ import { NotificationsApi } from '../../core/notifications-api';
 import { valueOf } from '../../core/resource';
 import { ErrorState } from '../../shared/error-state/error-state';
 
-/** The "Notifications" section of the account settings: one switch per type, saved on every click. */
+/** The "Notifications" section of the account settings: one switch per type the API returns, saved on every click. */
 @Component({
   selector: 'app-notification-settings',
   imports: [ErrorState],
@@ -21,15 +21,15 @@ import { ErrorState } from '../../shared/error-state/error-state';
           (action)="settings.reload()"
         />
       } @else if (enabled(); as on) {
-        @for (t of types; track t.type) {
+        @for (type of keys(on); track type) {
           <button
             type="button"
             role="switch"
             class="group flex min-h-14 items-center justify-between gap-3 rounded-[14px] border border-line bg-panel px-4 text-[15px] font-semibold aria-checked:border-blush aria-checked:bg-blush-soft"
-            [attr.aria-checked]="on[t.type] ?? false"
-            (click)="toggle(t.type, !on[t.type])"
+            [attr.aria-checked]="on[type]"
+            (click)="toggle(type, !on[type])"
           >
-            {{ t.label }}
+            {{ labels[type] ?? type }}
             <span
               class="relative h-6.5 w-11 rounded-full bg-muted transition-colors group-aria-checked:bg-blush after:absolute after:top-[3px] after:left-[3px] after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-[left] group-aria-checked:after:left-[21px]"
               aria-hidden="true"
@@ -50,7 +50,14 @@ import { ErrorState } from '../../shared/error-state/error-state';
 export class NotificationSettings {
   private readonly api = inject(NotificationsApi);
 
-  protected readonly types = [{ type: 'COMMENT_REPLY', label: 'Replies to my comments' }];
+  /** A type missing here shows its raw name, so a new one from the API still gets a switch. */
+  protected readonly labels: Record<string, string> = {
+    COMMENT_REPLY: 'Replies to my comments',
+    SAVED_EVENT_CHANGED: 'Changes to events I saved',
+    SAVED_EVENT_REMINDER: 'A reminder the day before an event I saved',
+    FOLLOWED_ORGANIZER_NEW_EVENT: 'New events from organizers I follow',
+  };
+  protected readonly keys = Object.keys;
 
   protected readonly settings = rxResource({ stream: () => this.api.settings() });
   /** The switches as the server last answered them. */

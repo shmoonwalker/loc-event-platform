@@ -29,7 +29,7 @@
               <a
                 class="min-w-0 flex-1 hover:underline"
                 [routerLink]="['/events', n.payload.eventId]"
-                [fragment]="'comment-' + n.payload.replyId"
+                [fragment]="n.type === 'COMMENT_REPLY' ? 'comment-' + n.payload.replyId : undefined"
                 (click)="markRead(n)"
               >
                 @if (!n.read) {
@@ -60,7 +60,10 @@
       } @else {
         <div class="rounded-[18px] border border-dashed border-line px-6 py-12 text-center">
           <h2 class="mb-1.5 text-xl font-semibold">No notifications yet</h2>
-          <p class="text-muted">When someone replies to your comment, you'll see it here.</p>
+          <p class="text-muted">
+            Replies to your comments, changes to events you saved and new events from organizers you
+            follow show up here.
+          </p>
         </div>
       }
 
