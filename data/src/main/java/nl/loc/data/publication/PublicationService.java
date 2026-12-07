@@ -309,16 +309,10 @@ public class PublicationService {
         output.set("lifecycle", event.path("lifecycle_status"));
         output.set("organizers", organizers(source, input.path("organizers")));
         output.set("categories", input.path("categories").isEmpty() ? json.valueToTree(List.of("Other")) : input.path("categories"));
-        Set<String> tags = new TreeSet<>();
-        boolean geminiSucceeded = "SUCCEEDED".equals(input.path("tagging").path("gemini_status").asText());
-        for (JsonNode tag : input.path("tags")) {
-            String origin = tag.path("origin").asText();
-            if ("CATEGORY".equals(origin) || ("GEMINI".equals(origin) && geminiSucceeded)) tags.add(tag.path("tag").asText());
-        }
-        String other = nl.loc.data.tagging.ContentTag.OTHER.slug();
-        if (tags.size() > 1) tags.remove(other);
-        if (tags.isEmpty()) tags.add(other);
-        output.set("tags", json.valueToTree(tags));
+        Map<String, String> tags = publishedTags(input);
+        output.set("tags", json.valueToTree(tags.keySet()));
+        var tagDetails = output.putArray("tagDetails");
+        tags.forEach((tag, origin) -> tagDetails.addObject().put("tag", tag).put("origin", origin));
         output.set("sourceVerifiedAt", event.path("collected_at"));
         ObjectNode schedule = output.putObject("schedule");
         for (String key : List.of("starts_at", "ends_at", "local_start_date", "local_start_time", "local_end_date",
@@ -356,6 +350,24 @@ public class PublicationService {
             }
         }
         return output;
+    }
+
+    /** Each published tag once, with its most specific stored origin: SOURCE, then GEMINI, then CATEGORY. */
+    static Map<String, String> publishedTags(JsonNode input) {
+        List<String> precedence = List.of("CATEGORY", "GEMINI", "SOURCE");
+        Map<String, String> tags = new TreeMap<>();
+        boolean geminiSucceeded = "SUCCEEDED".equals(input.path("tagging").path("gemini_status").asText());
+        for (JsonNode tag : input.path("tags")) {
+            String origin = tag.path("origin").asText();
+            if (!precedence.contains(origin) || ("GEMINI".equals(origin) && !geminiSucceeded)) continue;
+            tags.merge(tag.path("tag").asText(), origin,
+                    (kept, next) -> precedence.indexOf(next) > precedence.indexOf(kept) ? next : kept);
+        }
+        String other = nl.loc.data.tagging.ContentTag.OTHER.slug();
+        if (tags.size() > 1) tags.remove(other);
+        // The fallback copies the "Other" category that an uncategorised event is published with.
+        if (tags.isEmpty()) tags.put(other, "CATEGORY");
+        return tags;
     }
 
     private JsonNode organizers(String source, JsonNode organizers) {

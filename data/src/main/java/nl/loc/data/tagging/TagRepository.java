@@ -112,6 +112,12 @@ public class TagRepository {
     }
 
     @Transactional
+    public void replaceSourceTags(long eventId, List<ContentTag> tags) {
+        jdbcTemplate.update("DELETE FROM catalog.event_tag WHERE event_id = ? AND origin = 'SOURCE'", eventId);
+        insertTags(eventId, tags, "SOURCE");
+    }
+
+    @Transactional
     public void replaceGeminiTags(long eventId, List<ContentTag> tags) {
         jdbcTemplate.update("DELETE FROM catalog.event_tag WHERE event_id = ? AND origin = 'GEMINI'", eventId);
         insertTags(eventId, tags, "GEMINI");
@@ -167,7 +173,7 @@ public class TagRepository {
             jdbcTemplate.update("""
                     INSERT INTO catalog.event_tag (event_id, tag, origin)
                     VALUES (?, ?, ?)
-                    ON CONFLICT (event_id, tag) DO NOTHING
+                    ON CONFLICT (event_id, tag, origin) DO NOTHING
                     """, eventId, tag.slug(), origin);
         }
     }
