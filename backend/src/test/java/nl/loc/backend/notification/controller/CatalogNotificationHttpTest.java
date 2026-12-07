@@ -171,7 +171,7 @@ class CatalogNotificationHttpTest {
     }
 
     @Test
-    void placeChangeCancellationAndWithdrawalNameWhatChanged() {
+    void placeChangeAndCancellationNotifyButOtherWithdrawalsDoNot() {
         UUID moved = UUID.randomUUID();
         UUID cancelled = UUID.randomUUID();
         UUID withdrawn = UUID.randomUUID();
@@ -196,14 +196,13 @@ class CatalogNotificationHttpTest {
         publish(movedOccurrence, moved, 2, "UPSERT", newVenue);
         publish(cancelledOccurrence, cancelled, 2, "WITHDRAW", called);
         publish(withdrawnOccurrence, withdrawn, 2, "WITHDRAW", gone);
-        // a later withdrawal of an already withdrawn performance is not news
         publish(withdrawnOccurrence, withdrawn, 3, "WITHDRAW", gone);
         service.processChanges();
 
         assertThat(changes(alice, moved)).isEqualTo("[\"PLACE\"]");
         assertThat(changes(alice, cancelled)).isEqualTo("[\"CANCELLED\"]");
-        assertThat(changes(alice, withdrawn)).isEqualTo("[\"UNAVAILABLE\"]");
-        assertThat(notificationCount()).isEqualTo(3);
+        // withdrawn for another reason (stale source data) may come back, so it is not news
+        assertThat(notificationCount()).isEqualTo(2);
     }
 
     @Test

@@ -27,8 +27,8 @@ public record NotificationPayload(
         @Schema(description = "Catalog types: title of the event.", example = "Late night jazz")
         String title,
 
-        @Schema(description = "SAVED_EVENT_CHANGED: what changed, any of DATE, TIME, PLACE, CANCELLED, "
-                + "UNAVAILABLE (no longer published) and HIDDEN (hidden by an admin).",
+        @Schema(description = "SAVED_EVENT_CHANGED: what changed, any of DATE, TIME, PLACE, CANCELLED "
+                + "and HIDDEN (hidden by an admin).",
                 example = "[\"DATE\", \"TIME\"]")
         List<String> changes,
 

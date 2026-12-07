@@ -82,7 +82,6 @@ account. It is `null` for the other types.
 | `TIME` | Start or end time changed. |
 | `PLACE` | Location type, venue name, address or city changed. Coordinates alone do not count. |
 | `CANCELLED` | The event was cancelled. |
-| `UNAVAILABLE` | The event is no longer published, for any other reason. |
 | `HIDDEN` | An admin hid the event. |
 
 `startsAt` is the start of the performance after the change. `previousStartsAt` is only
@@ -142,8 +141,8 @@ saved one of its performances is told.
 - `SAVED_EVENT_CHANGED`: the revision is compared with the previous revision of the same
   performance. Only the start and end date and time, the place and cancellation count;
   any other change in the payload notifies nobody. A performance that stops being
-  published is `UNAVAILABLE`, or `CANCELLED` when it was cancelled; a later revision
-  of an already unpublished performance is not news. One notification per member per
+  published notifies only when it was cancelled (`CANCELLED`); a withdrawal for any other
+  reason, such as stale source data, often comes back and notifies nobody. One notification per member per
   revision of a performance (key `changed:{show}:{performance}:{revision}`). Performances that
   already started and hidden shows notify nobody. A performance's first revision is never
   a change.

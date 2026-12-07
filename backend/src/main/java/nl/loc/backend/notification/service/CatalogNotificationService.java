@@ -91,7 +91,7 @@ public class CatalogNotificationService {
         if (startsAt == null || !startsAt.isAfter(now)) {
             return;
         }
-        List<String> changes = changes(change.operation(), event, change.previousOperation(), previous);
+        List<String> changes = changes(event, previous);
         if (changes.isEmpty()) {
             return;
         }
@@ -103,7 +103,7 @@ public class CatalogNotificationService {
     }
 
     /** Only date, time, place and cancellation count; every other payload field may change without notice. */
-    private static List<String> changes(String operation, JsonNode event, String previousOperation, JsonNode previous) {
+    private static List<String> changes(JsonNode event, JsonNode previous) {
         List<String> changes = new ArrayList<>();
         if (differs(event.path("schedule"), previous.path("schedule"), DATE_FIELDS)) {
             changes.add("DATE");
@@ -114,11 +114,9 @@ public class CatalogNotificationService {
         if (differs(event.path("location"), previous.path("location"), PLACE_FIELDS)) {
             changes.add("PLACE");
         }
-        boolean cancelled = cancelled(event);
-        if (cancelled && !cancelled(previous)) {
+        // any other withdrawal (stale or missing source data) often comes back, so only a cancellation is news
+        if (cancelled(event) && !cancelled(previous)) {
             changes.add("CANCELLED");
-        } else if (!cancelled && "WITHDRAW".equals(operation) && "UPSERT".equals(previousOperation)) {
-            changes.add("UNAVAILABLE");
         }
         return changes;
     }
