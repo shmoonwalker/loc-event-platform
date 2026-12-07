@@ -37,6 +37,9 @@ const detail: OrganizerDetail = {
   followed: false,
 };
 
+const PHOTOS = '/api/organizers/o1/photos?page=0';
+const noPhotos = { page: 0, size: 20, totalElements: 0, totalPages: 0, items: [] };
+
 async function open(url: string) {
   TestBed.configureTestingModule({
     providers: [
@@ -57,6 +60,7 @@ describe('OrganizerPage', () => {
   it('requests the page from the URL and shows profile, safe website link, events and pagination', async () => {
     const { harness, http } = await open('/organizers/o1?page=1');
     http.expectOne('/api/organizers/o1?page=1').flush(detail);
+    http.expectOne(PHOTOS).flush(noPhotos);
     await harness.fixture.whenStable();
     const el = harness.routeNativeElement!;
 
@@ -73,6 +77,7 @@ describe('OrganizerPage', () => {
   it('shows the follow state from the API and keeps it while the next page loads', async () => {
     const { harness, http } = await open('/organizers/o1');
     http.expectOne('/api/organizers/o1?page=0').flush({ ...detail, followed: true });
+    http.expectOne(PHOTOS).flush(noPhotos);
     await harness.fixture.whenStable();
     const el = harness.routeNativeElement!;
     const follow = () => el.querySelector('button[aria-pressed]');
@@ -82,6 +87,41 @@ describe('OrganizerPage', () => {
     await harness.navigateByUrl('/organizers/o1?page=1');
     expect(follow()?.getAttribute('aria-pressed')).toBe('true');
     http.expectOne('/api/organizers/o1?page=1').flush({ ...detail, followed: true });
+  });
+
+  it("shows the photos of the organizer's events after the upcoming events", async () => {
+    const { harness, http } = await open('/organizers/o1');
+    http.expectOne('/api/organizers/o1?page=0').flush(detail);
+    http.expectOne(PHOTOS).flush({
+      ...noPhotos,
+      totalElements: 1,
+      totalPages: 1,
+      items: [
+        {
+          id: 'p1',
+          eventId: 'e7',
+          eventTitle: 'Summer jazz night',
+          status: 'APPROVED',
+          cardUrl: 'https://photos.example/p1/card.jpg',
+          fullUrl: 'https://photos.example/p1/full.jpg',
+          createdAt: '2026-07-01T21:00:00Z',
+          uploader: { displayName: 'Anouk' },
+        },
+      ],
+    });
+    await harness.fixture.whenStable();
+    const el = harness.routeNativeElement!;
+
+    const events = el.querySelector('#events-title')!;
+    const photos = el.querySelector('#photos-title')!;
+    expect(events.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(el.querySelector('#photo-grid img')?.getAttribute('src')).toBe(
+      'https://photos.example/p1/card.jpg',
+    );
+    expect(el.querySelector('#photo-grid a[href="/events/e7"]')?.textContent).toContain(
+      'Summer jazz night',
+    );
+    expect(el.querySelector('input[type="file"]')).toBeNull();
   });
 
   it('treats a garbage page number as the first page', async () => {
@@ -94,6 +134,7 @@ describe('OrganizerPage', () => {
     http
       .expectOne('/api/organizers/o1?page=5')
       .flush({ ...detail, events: { ...detail.events, page: 5, items: [] } });
+    http.expectOne(PHOTOS).flush(noPhotos);
     await harness.fixture.whenStable();
     expect(harness.routeNativeElement!.textContent).toContain('Back to the first page');
   });
