@@ -32,9 +32,9 @@ or an unknown notification id is `404`, never `403`. An id that is not a UUID is
         "eventId": "01933d0a-7c8e-7000-8000-000000000002",
         "commentId": "01933d0a-7c8e-7000-8000-000000000003",
         "replyId": "01933d0a-7c8e-7000-8000-000000000004",
-        "replierName": "Bram",
         "official": false
       },
+      "replierName": "Bram",
       "createdAt": "2030-06-01T10:00:00Z",
       "read": false
     }
@@ -43,8 +43,8 @@ or an unknown notification id is `404`, never `403`. An id that is not a UUID is
 ```
 
 `type` is `COMMENT_REPLY`. `eventId` is the show id, so `/events/{eventId}` opens it.
-`replierName` is the display name at the time of the reply and does not follow later
-changes. `official` is `true` for an official admin reply.
+`replierName` is the replier's current display name, or `null` once they deleted their
+account. `official` is `true` for an official admin reply.
 
 ## When one is created
 

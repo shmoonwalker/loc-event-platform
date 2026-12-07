@@ -70,7 +70,7 @@ public class CommentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A reply can't be replied to.");
         }
         Comment reply = commentRepository.save(parent.reply(userId, body, clock.instant()));
-        notificationService.commentReplied(parent, reply, author.getDisplayName());
+        notificationService.commentReplied(parent, reply);
         return response(reply, author);
     }
 

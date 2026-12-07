@@ -17,6 +17,7 @@ import nl.loc.backend.notification.model.NotificationType;
 import nl.loc.backend.notification.repository.NotificationRepository;
 import nl.loc.backend.notification.repository.NotificationSettingRepository;
 import nl.loc.backend.user.model.Comment;
+import nl.loc.backend.user.repository.CommentRepository;
 import nl.loc.backend.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -31,7 +32,7 @@ class NotificationServiceTest {
     private final NotificationRepository notifications = mock(NotificationRepository.class);
     private final NotificationSettingRepository settings = mock(NotificationSettingRepository.class);
     private final NotificationService service = new NotificationService(notifications, settings,
-            mock(UserAccountRepository.class), Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(UserAccountRepository.class), mock(CommentRepository.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void replyNotifiesTheCommentAuthorWithWhatTheFrontendLinksTo() {
@@ -39,14 +40,14 @@ class NotificationServiceTest {
         Comment comment = saved(Comment.topLevel(EVENT_ID, ALICE, "Is there parking?", NOW));
         Comment reply = saved(comment.reply(BOB, "Yes", NOW));
 
-        service.commentReplied(comment, reply, "Bob");
+        service.commentReplied(comment, reply);
 
         ArgumentCaptor<Notification> saved = ArgumentCaptor.forClass(Notification.class);
         verify(notifications).save(saved.capture());
         assertThat(saved.getValue().getUserId()).isEqualTo(ALICE);
         assertThat(saved.getValue().getType()).isEqualTo(NotificationType.COMMENT_REPLY);
         assertThat(saved.getValue().getPayload())
-                .isEqualTo(new NotificationPayload(EVENT_ID, comment.getId(), reply.getId(), "Bob", false));
+                .isEqualTo(new NotificationPayload(EVENT_ID, comment.getId(), reply.getId(), false));
         assertThat(saved.getValue().getCreatedAt()).isEqualTo(NOW);
         assertThat(saved.getValue().isRead()).isFalse();
     }
@@ -56,7 +57,7 @@ class NotificationServiceTest {
         when(settings.isEnabled(ALICE, NotificationType.COMMENT_REPLY)).thenReturn(true);
         Comment comment = saved(Comment.topLevel(EVENT_ID, ALICE, "Is there parking?", NOW));
 
-        service.commentReplied(comment, saved(comment.officialReply(BOB, "Yes", NOW)), "Ada");
+        service.commentReplied(comment, saved(comment.officialReply(BOB, "Yes", NOW)));
 
         ArgumentCaptor<Notification> saved = ArgumentCaptor.forClass(Notification.class);
         verify(notifications).save(saved.capture());
@@ -68,7 +69,7 @@ class NotificationServiceTest {
         when(settings.isEnabled(ALICE, NotificationType.COMMENT_REPLY)).thenReturn(true);
         Comment comment = saved(Comment.topLevel(EVENT_ID, ALICE, "Is there parking?", NOW));
 
-        service.commentReplied(comment, saved(comment.reply(ALICE, "Found it", NOW)), "Alice");
+        service.commentReplied(comment, saved(comment.reply(ALICE, "Found it", NOW)));
 
         verify(notifications, never()).save(any());
     }
@@ -77,7 +78,7 @@ class NotificationServiceTest {
     void replyToACommentWhoseAuthorIsGoneCreatesNothing() {
         Comment comment = saved(Comment.topLevel(EVENT_ID, null, "Is there parking?", NOW));
 
-        service.commentReplied(comment, saved(comment.reply(BOB, "Yes", NOW)), "Bob");
+        service.commentReplied(comment, saved(comment.reply(BOB, "Yes", NOW)));
 
         verify(notifications, never()).save(any());
     }
@@ -87,7 +88,7 @@ class NotificationServiceTest {
         when(settings.isEnabled(ALICE, NotificationType.COMMENT_REPLY)).thenReturn(false);
         Comment comment = saved(Comment.topLevel(EVENT_ID, ALICE, "Is there parking?", NOW));
 
-        service.commentReplied(comment, saved(comment.reply(BOB, "Yes", NOW)), "Bob");
+        service.commentReplied(comment, saved(comment.reply(BOB, "Yes", NOW)));
 
         verify(notifications, never()).save(any());
     }

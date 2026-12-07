@@ -1,6 +1,7 @@
 package nl.loc.backend.notification.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -100,7 +101,7 @@ class NotificationHttpTest {
                 .andExpect(jsonPath("$.items[0].payload.eventId").value(SHOW_ID.toString()))
                 .andExpect(jsonPath("$.items[0].payload.commentId").value(comment.toString()))
                 .andExpect(jsonPath("$.items[0].payload.replyId").value(reply.toString()))
-                .andExpect(jsonPath("$.items[0].payload.replierName").value("Bob"))
+                .andExpect(jsonPath("$.items[0].replierName").value("Bob"))
                 .andExpect(jsonPath("$.items[0].payload.official").value(false))
                 .andExpect(jsonPath("$.items[0].createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.items[0].read").value(false));
@@ -118,8 +119,24 @@ class NotificationHttpTest {
 
         perform(get("/api/me/notifications"), token(alice))
                 .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.items[0].payload.replierName").value("Ada"))
+                .andExpect(jsonPath("$.items[0].replierName").value("Ada"))
                 .andExpect(jsonPath("$.items[0].payload.official").value(true));
+    }
+
+    @Test
+    void replierNameFollowsTheAccountAndIsGoneOnceItIsDeleted() throws Exception {
+        UUID comment = comment(alice, "Is there parking?");
+        reply(bob, comment, "Yes, behind the venue");
+        jdbc.sql("UPDATE app.app_user SET display_name = 'Bobby' WHERE id = :id").param("id", bob.getId()).update();
+
+        perform(get("/api/me/notifications"), token(alice))
+                .andExpect(jsonPath("$.items[0].replierName").value("Bobby"));
+
+        userRepository.delete(bob);
+
+        perform(get("/api/me/notifications"), token(alice))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].replierName").value(nullValue()));
     }
 
     @Test

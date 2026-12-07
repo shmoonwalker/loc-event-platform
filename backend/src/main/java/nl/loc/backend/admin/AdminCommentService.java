@@ -71,7 +71,7 @@ public class AdminCommentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A reply can't be replied to.");
         }
         Comment reply = commentRepository.save(parent.officialReply(admin.getId(), body, clock.instant()));
-        notificationService.commentReplied(parent, reply, admin.getDisplayName());
+        notificationService.commentReplied(parent, reply);
         return response(reply, admin);
     }
 

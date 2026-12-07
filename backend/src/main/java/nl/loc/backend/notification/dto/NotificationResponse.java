@@ -19,14 +19,18 @@ public record NotificationResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         NotificationPayload payload,
 
+        @Schema(description = "Current display name of whoever replied; null once their account is deleted.",
+                example = "Anouk")
+        String replierName,
+
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         Instant createdAt,
 
         @Schema(description = "True once the member marked it read.", requiredMode = Schema.RequiredMode.REQUIRED)
         boolean read) {
 
-    public static NotificationResponse of(Notification notification) {
+    public static NotificationResponse of(Notification notification, String replierName) {
         return new NotificationResponse(notification.getId(), notification.getType(), notification.getPayload(),
-                notification.getCreatedAt(), notification.isRead());
+                replierName, notification.getCreatedAt(), notification.isRead());
     }
 }

@@ -16,10 +16,6 @@ public record NotificationPayload(
         @Schema(description = "Id of the reply.", requiredMode = Schema.RequiredMode.REQUIRED)
         UUID replyId,
 
-        @Schema(description = "Display name of whoever replied, when they replied.", example = "Anouk",
-                requiredMode = Schema.RequiredMode.REQUIRED)
-        String replierName,
-
         @Schema(description = "True when the reply is an official admin reply.",
                 requiredMode = Schema.RequiredMode.REQUIRED)
         boolean official) {
