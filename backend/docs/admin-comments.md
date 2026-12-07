@@ -37,6 +37,8 @@ Interactive docs: `/api/docs` (OpenAPI at `/api/docs/openapi.yaml`).
   characters. Empty or longer text answers `400`.
 - The reply is stored with `official: true`. `GET /api/events/{eventId}/comments` returns
   that flag, so the page can show a badge. A member reply stays `official: false`.
+- The comment's author gets a [notification](notifications.md) marked `official`, unless
+  they turned reply notifications off.
 - The one-level rule applies. Replying to a reply answers `400` with
   `A reply can't be replied to.` Replying to a missing comment, a removed comment, or a
   comment on a hidden event answers `404`, the same as a member reply.

@@ -1,6 +1,6 @@
 # Backend
 
-The Loc backend is the product API between the frontend and the event catalog. It is a Spring Boot application (Java 25) that serves public event discovery, user registration, login and sessions, saved events, followed organizers and event comments.
+The Loc backend is the product API between the frontend and the event catalog. It is a Spring Boot application (Java 25) that serves public event discovery, user registration, login and sessions, saved events, followed organizers, event comments and in-app notifications.
 
 The backend does not collect or normalize external event data. That is the job of the [data application](../data/README.md).
 
@@ -25,6 +25,7 @@ The frontend communicates only with the backend API.
 | Comments | `GET`/`POST /api/events/{eventId}/comments`, `POST /api/comments/{commentId}/replies`, `PATCH`/`DELETE /api/me/comments/{commentId}` | [Member API](docs/member.md#comments) |
 | Profile | `PATCH /api/me/profile` (display name, bio, interests), `PUT /api/me/avatar/preset`, `POST`/`DELETE /api/me/avatar`, public `GET /api/users/{id}` | [Member API](docs/member.md) |
 | Event photos | `POST`/`GET /api/events/{eventId}/photos`, `GET /api/me/events/{eventId}/photos`, admin review under `/api/admin/photos` | [Event photos](docs/photos.md) |
+| Notifications | `GET /api/me/notifications`, `/api/me/notifications/unread-count`, `POST /api/me/notifications/{notificationId}/read`, `/api/me/notifications/read-all`, `GET`/`PUT /api/me/notification-settings` | [Notifications](docs/notifications.md) |
 
 Interactive API documentation (Scalar) is served at `/api/docs`, and the OpenAPI document at `/api/docs/openapi.yaml`.
 
@@ -102,6 +103,7 @@ nl.loc.backend
 │   ├── jwt/       access-token signing key and JWT encoder/decoder
 │   └── ratelimit/ Redis-backed rate limiter
 ├── event/         public discovery: events, organizers, cities, categories, tags
+├── notification/  in-app notifications, their settings and cleanup
 ├── photo/         event photo album: upload, approval, and the stored JPEGs
 └── user/          user accounts, registration, login, account emails, profile and avatars, saved events, followed organizers, comments, reports
 ```
