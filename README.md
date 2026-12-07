@@ -24,7 +24,7 @@ Loc is a platform for discovering local events in the Netherlands. It collects e
 - Registration with email verification, login and logout.
 - Save events and follow organizers (through the API).
 - A public profile with a short bio and 5 to 8 interests, open to everyone; comment authors link to it.
-- In-app notifications when someone replies to their comment: a bell with the unread count in the header, a notifications page, and an on/off switch per type in the account settings.
+- In-app notifications when someone replies to their comment, when an event they saved changes or is cancelled, the day before an event they saved, and when an organizer they follow adds an event: a bell with the unread count in the header, a notifications page, and an on/off switch per type in the account settings.
 
 **Behind the scenes:**
 
