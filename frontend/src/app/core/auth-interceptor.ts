@@ -1,9 +1,10 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { catchError, map, of, switchMap, throwError } from 'rxjs';
 import { AuthSession } from './auth-session';
 import { SKIP_AUTH_REFRESH } from './auth-api';
+import { needsAccount } from './auth-guard';
 
 // These work with the refresh cookie, a password or an emailed link, not the access token. Spring
 // answers 401 to an expired Bearer token even on permitAll endpoints, so sending it here would break them.
@@ -16,8 +17,9 @@ const WITHOUT_TOKEN = [
 ];
 
 /**
- * Adds the in-memory access token to our own API calls. On a 401 it refreshes once and retries the call;
- * when the refresh fails, the session is over and the visitor goes to the login page.
+ * Adds the in-memory access token to our own API calls. On a 401 it refreshes once and retries the call.
+ * When the refresh fails the session is over: on a public page the call is retried as a guest, on a page
+ * that needs an account the visitor goes to the login page.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const session = inject(AuthSession);
@@ -32,11 +34,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => err);
       }
       return session.refresh().pipe(
+        map((newToken) => withToken(req, newToken)),
         catchError(() => {
+          if (!needsAccount(router.routerState.snapshot.root)) return of(req);
           void router.navigateByUrl('/login');
           return throwError(() => err);
         }),
-        switchMap((newToken) => next(withToken(req, newToken))),
+        switchMap((retry) => next(retry)),
       );
     }),
   );
