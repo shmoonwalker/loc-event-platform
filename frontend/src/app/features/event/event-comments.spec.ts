@@ -8,7 +8,7 @@ import { EventComments } from './event-comments';
 
 const comment = (over: Partial<EventComment>): EventComment => ({
   id: 'c1',
-  author: { displayName: 'Anouk', avatarUrl: '/avatars/sun.svg' },
+  author: { id: 'u1', displayName: 'Anouk', avatarUrl: '/avatars/sun.svg' },
   body: 'Is there parking?',
   official: false,
   deleted: false,
@@ -36,7 +36,7 @@ const thread = pageOf([
     replies: [
       comment({
         id: 'r1',
-        author: { displayName: 'Loc team', avatarUrl: 'https://images.example/loc.png' },
+        author: { id: null, displayName: 'Loc team', avatarUrl: 'https://images.example/loc.png' },
         body: 'Yes, behind the venue',
         official: true,
       }),
@@ -47,7 +47,9 @@ const thread = pageOf([
     author: null,
     body: null,
     deleted: true,
-    replies: [comment({ id: 'r2', author: { displayName: 'Deleted user', avatarUrl: null } })],
+    replies: [
+      comment({ id: 'r2', author: { id: null, displayName: 'Deleted user', avatarUrl: null } }),
+    ],
   }),
 ]);
 
@@ -105,6 +107,19 @@ describe('EventComments', () => {
     expect(item('Anouk').textContent).not.toContain('Official');
     expect(item('Comment deleted')).toBeTruthy();
     expect(item('Deleted user').querySelector('img')).toBeNull();
+  });
+
+  it("links a member's name and avatar to their profile, but not deleted users or official replies", async () => {
+    const { item } = await render(false);
+
+    const links = item('Anouk').querySelectorAll('a[href="/users/u1"]');
+    expect(links.length).toBe(2);
+    expect(links[1].textContent?.trim()).toBe('Anouk');
+    // The avatar repeats the name link, so it stays out of the tab order and the accessibility tree.
+    expect(links[0].getAttribute('tabindex')).toBe('-1');
+    expect(links[0].getAttribute('aria-hidden')).toBe('true');
+    expect(item('Loc team').querySelector('a[href^="/users/"]')).toBeNull();
+    expect(item('Deleted user').querySelector('a[href^="/users/"]')).toBeNull();
   });
 
   it('asks signed-out visitors to log in and offers no forms or actions', async () => {

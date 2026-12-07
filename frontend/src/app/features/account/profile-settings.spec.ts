@@ -14,7 +14,14 @@ const USER: CurrentUser = {
   role: 'USER',
   avatarUrl: '/avatars/sun.svg',
   avatarPreset: 'SUN',
+  bio: null,
+  interests: [],
 };
+/** Nine tags, so both ends of the 5 to 8 rule can be reached. */
+const TAGS = ['jazz', 'rock', 'pop', 'folk', 'soul', 'funk', 'blues', 'punk', 'metal'].map((v) => ({
+  value: v,
+  label: v.charAt(0).toUpperCase() + v.slice(1),
+}));
 const UPLOADED = 'https://images.example.com/avatars/member-id/abc.jpg';
 
 async function open(user: CurrentUser = USER) {
@@ -31,6 +38,8 @@ async function open(user: CurrentUser = USER) {
   http.expectOne('/api/auth/me').flush(user);
 
   const harness = await RouterTestingHarness.create('/me/settings/profile');
+  http.expectOne('/api/events/filter-options').flush({ tags: TAGS });
+  await harness.fixture.whenStable();
   const el = harness.routeNativeElement!;
   const nameInput = () => el.querySelector<HTMLInputElement>('#displayName')!;
   const typeName = (value: string) => {
@@ -54,6 +63,18 @@ async function open(user: CurrentUser = USER) {
     await harness.fixture.whenStable();
   };
   const avatar = () => el.querySelector<HTMLImageElement>('img[width="112"]')!;
+  const aboutForm = () => el.querySelector<HTMLFormElement>('form[aria-labelledby="about-title"]')!;
+  const bioBox = () => el.querySelector<HTMLTextAreaElement>('#bio')!;
+  const tag = (label: string) => button('#' + label)!;
+  const saveAbout = () => button('Save bio and interests')!;
+  const submitAbout = async () => {
+    aboutForm().dispatchEvent(new Event('submit'));
+    await harness.fixture.whenStable();
+  };
+  const toggle = async (...labels: string[]) => {
+    for (const label of labels) tag(label).click();
+    await harness.fixture.whenStable();
+  };
 
   return {
     harness,
@@ -67,6 +88,11 @@ async function open(user: CurrentUser = USER) {
     preset,
     pickFile,
     avatar,
+    bioBox,
+    tag,
+    saveAbout,
+    submitAbout,
+    toggle,
   };
 }
 
@@ -155,6 +181,94 @@ describe('ProfileSettings', () => {
 
     expect(el.textContent).toContain('Display name must not exceed 100 characters');
     expect(session.currentUser()?.displayName).toBe('Shadi');
+  });
+
+  it('starts with the current bio and interests, with the picked tags marked', async () => {
+    const { bioBox, tag, el } = await open({
+      ...USER,
+      bio: 'Jazz on Sundays.',
+      interests: ['jazz', 'rock', 'pop', 'folk', 'soul'],
+    });
+
+    expect(bioBox().value).toBe('Jazz on Sundays.');
+    expect(tag('Jazz').getAttribute('aria-pressed')).toBe('true');
+    expect(tag('Metal').getAttribute('aria-pressed')).toBe('false');
+    expect(el.textContent).toContain('5 picked.');
+  });
+
+  it('allows no interests or 5 to 8, and blocks saving in between', async () => {
+    const { el, saveAbout, toggle } = await open();
+    expect(saveAbout().disabled).toBe(false);
+
+    await toggle('Jazz', 'Rock', 'Pop', 'Folk');
+    expect(el.textContent).toContain('Pick 5 to 8, or none. 4 picked.');
+    expect(saveAbout().disabled).toBe(true);
+
+    await toggle('Soul');
+    expect(saveAbout().disabled).toBe(false);
+
+    await toggle('Funk', 'Blues', 'Punk', 'Metal');
+    expect(el.textContent).toContain('9 picked.');
+    expect(saveAbout().disabled).toBe(true);
+  });
+
+  it('saves the bio and interests with the saved name', async () => {
+    const { el, http, harness, session, bioBox, toggle, typeName, submitAbout } = await open();
+    typeName('Unsaved name');
+    bioBox().value = 'Jazz on Sundays.';
+    bioBox().dispatchEvent(new Event('input'));
+    await toggle('Jazz', 'Rock', 'Pop', 'Folk', 'Soul');
+    await submitAbout();
+
+    const req = http.expectOne('/api/me/profile');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({
+      displayName: 'Shadi',
+      bio: 'Jazz on Sundays.',
+      interests: ['jazz', 'rock', 'pop', 'folk', 'soul'],
+    });
+    req.flush({
+      ...USER,
+      bio: 'Jazz on Sundays.',
+      interests: ['jazz', 'rock', 'pop', 'folk', 'soul'],
+    });
+    await harness.fixture.whenStable();
+
+    expect(session.currentUser()?.interests).toEqual(['jazz', 'rock', 'pop', 'folk', 'soul']);
+    expect(el.textContent).toContain('Bio and interests saved.');
+  });
+
+  it('blocks a bio over 300 characters and sends no request', async () => {
+    const { el, bioBox, submitAbout } = await open();
+    bioBox().value = 'a'.repeat(301);
+    bioBox().dispatchEvent(new Event('input'));
+    await submitAbout();
+
+    expect(el.textContent).toContain('Use at most 300 characters.');
+  });
+
+  it('shows the API errors under the bio and the interests', async () => {
+    const { el, http, harness, bioBox, submitAbout } = await open();
+    bioBox().value = 'See example.com';
+    bioBox().dispatchEvent(new Event('input'));
+    await submitAbout();
+
+    http.expectOne('/api/me/profile').flush(
+      {
+        errors: {
+          bio: 'Bio must not contain links',
+          interests: 'Pick 5 to 8 different known tags, or none',
+        },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await harness.fixture.whenStable();
+
+    expect(el.querySelector('#bio-error')?.textContent).toContain('Bio must not contain links');
+    expect(el.querySelector('#interests-error')?.textContent).toContain(
+      'Pick 5 to 8 different known tags, or none',
+    );
+    expect(bioBox().getAttribute('aria-invalid')).toBe('true');
   });
 
   it('picks a preset avatar', async () => {

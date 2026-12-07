@@ -15,6 +15,8 @@ const ADMIN: CurrentUser = {
   role: 'ADMIN',
   avatarUrl: '/avatars/sun.svg',
   avatarPreset: 'SUN',
+  bio: null,
+  interests: [],
 };
 
 const REPORT = {
