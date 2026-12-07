@@ -47,6 +47,13 @@ const rejected = photo({
 
 const PUBLIC = '/api/events/e1/photos';
 const MINE = '/api/me/events/e1/photos';
+const page = (items: EventPhoto[]) => ({
+  page: 0,
+  size: 20,
+  totalElements: items.length,
+  totalPages: 1,
+  items,
+});
 
 async function render(signedIn: boolean) {
   TestBed.configureTestingModule({
@@ -60,7 +67,7 @@ async function render(signedIn: boolean) {
 
   const el = fixture.nativeElement as HTMLElement;
   const flush = async (pub: EventPhoto[], mine: EventPhoto[] = []) => {
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush(pub);
+    http.expectOne({ method: 'GET', url: PUBLIC }).flush(page(pub));
     if (signedIn) http.expectOne({ method: 'GET', url: MINE }).flush(mine);
     await fixture.whenStable();
   };
@@ -112,6 +119,17 @@ describe('EventPhotos', () => {
     expect(dialog.open).toBe(true);
     expect(dialog.querySelector('img')?.getAttribute('src')).toBe(newer.fullUrl);
     expect(dialog.querySelector('img')?.getAttribute('alt')).toBe('Photo by Bo');
+  });
+
+  it('still reads the album as a plain list, as the API answered before paging', async () => {
+    const { el, http, settle } = await render(false);
+    http.expectOne({ method: 'GET', url: PUBLIC }).flush([newer, older]);
+    await settle();
+
+    const sources = [...el.querySelectorAll('#photo-grid img')].map((img) =>
+      img.getAttribute('src'),
+    );
+    expect(sources).toEqual([newer.cardUrl, older.cardUrl]);
   });
 
   it('says there are no photos yet, and offers no upload or report when signed out', async () => {
@@ -180,7 +198,7 @@ describe('EventPhotos', () => {
     const fixture = TestBed.createComponent(EventPhotos);
     fixture.componentRef.setInput('eventId', 'e1');
     fixture.detectChanges();
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush([older]);
+    http.expectOne({ method: 'GET', url: PUBLIC }).flush(page([older]));
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
@@ -400,14 +418,14 @@ describe('EventPhotos', () => {
 
     el.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     fixture.detectChanges();
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush([older]);
+    http.expectOne({ method: 'GET', url: PUBLIC }).flush(page([older]));
     await fixture.whenStable();
     expect(el.querySelector('#photo-grid img')?.getAttribute('src')).toBe(older.cardUrl);
   });
 
   it('shows the retryable error when your own photos fail to load', async () => {
     const { el, http, tick, settle } = await render(true);
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush([older]);
+    http.expectOne({ method: 'GET', url: PUBLIC }).flush(page([older]));
     http
       .expectOne({ method: 'GET', url: MINE })
       .flush(null, { status: 500, statusText: 'Server Error' });
