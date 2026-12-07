@@ -28,6 +28,7 @@ Loc is a platform for discovering local events in the Netherlands. It collects e
 
 - Events are collected daily from RVO and Ticketmaster, normalized, tagged and checked against publication rules before anyone sees them.
 - Events whose descriptions are long enough are tagged with Gemini.
+- Each published tag says where it comes from: a copy of the Loc category, the source's own genre, or Gemini.
 - Forecasts are fetched for published in-person events.
 
 ---
