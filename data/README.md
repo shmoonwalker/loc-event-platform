@@ -98,6 +98,23 @@ Tags come from two places:
   marked `GAVE_UP` and published with its local tags. A shorter or missing description counts as
   no description: local tags only, no Gemini call.
 
+Each stored tag has an origin: `CATEGORY` (the tag copied from the Loc category, such as
+`live-music` for Music & Nightlife), `SOURCE` (the source's own classification, such as
+Ticketmaster's `rock` or `theatre`) or `GEMINI` (from the description). The payload keeps `tags`
+as a sorted list of slugs and adds `tagDetails` with the origin of each one:
+
+```json
+"tags": ["live-music", "rock"],
+"tagDetails": [
+  { "tag": "live-music", "origin": "CATEGORY" },
+  { "tag": "rock", "origin": "SOURCE" }
+]
+```
+
+A tag stored with more than one origin is published once with the most specific origin:
+`SOURCE`, then `GEMINI`, then `CATEGORY`. Gemini tags count only after Gemini succeeded. `other` is
+dropped from both lists when another tag exists; on its own it is published as `CATEGORY`.
+
 Weather is fetched only for published in-person occurrences, using the published coordinates.
 Online events and held occurrences never trigger a weather request. Every request attempt
 consumes the configured daily weather budget. A forecast older than four days is not shown.

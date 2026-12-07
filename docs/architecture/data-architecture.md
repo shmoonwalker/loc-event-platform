@@ -682,6 +682,13 @@ proceed with local tags. Events with shorter or missing descriptions use local
 tags without a Gemini request. The published payload always has at least one
 tag; `other` is the final fallback. Other publication rules still apply.
 
+Every tag keeps where it came from: `CATEGORY` for the tag copied from the Loc
+category, `SOURCE` for the source's own classification (for example Ticketmaster
+genres) and `GEMINI` for tags from the description. The payload publishes `tags`
+as a list of slugs and `tagDetails` as `{ "tag", "origin" }` pairs. A tag with
+more than one origin appears once, with the most specific origin: `SOURCE`, then
+`GEMINI`, then `CATEGORY`.
+
 Generated tags may describe characteristics such as:
 
 ```text
