@@ -9,23 +9,33 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { AVATAR_PRESETS, AvatarPreset, CurrentUser } from '../../core/auth-api';
 import { AuthSession } from '../../core/auth-session';
 import { DISPLAY_NAME_MESSAGES, displayNameValidators } from '../../core/display-name';
+import { EventsApi } from '../../core/events-api';
 import { ProfileApi } from '../../core/profile-api';
+import { valueOf } from '../../core/resource';
 import { CROP_SIZE, Crop, MAX_ZOOM, centeredCrop, cropSquare, moveCrop } from './avatar-crop';
+import { fieldError } from './form-errors';
 
 /** The backend's upload limits, checked here first so a wrong file never leaves the browser. */
 const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 
+/** The backend's bio and interest rules: interests are none, or 5 to 8 tags. */
+const BIO_MAX = 300;
+const INTERESTS_MIN = 5;
+const INTERESTS_MAX = 8;
+
 /** The image of a preset avatar; the backend uses the same path. */
 export const presetUrl = (preset: AvatarPreset) => `/avatars/${preset.toLowerCase()}.svg`;
 
 /**
- * The "Profile" section of the account settings: the display name and the avatar (a preset, or an uploaded picture).
+ * The "Profile" section of the account settings: the display name, the bio and interests shown on the
+ * public profile, and the avatar (a preset, or an uploaded picture).
  * Every change hands the returned account to AuthSession, so the header updates at once.
  * A picked picture is cropped in the browser (drag and zoom inside the circle) and only the square is uploaded.
  */
@@ -37,6 +47,7 @@ export const presetUrl = (preset: AvatarPreset) => `/avatars/${preset.toLowerCas
 export class ProfileSettings {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(ProfileApi);
+  private readonly events = inject(EventsApi);
   protected readonly session = inject(AuthSession);
 
   protected readonly presets = AVATAR_PRESETS;
@@ -48,6 +59,23 @@ export class ProfileSettings {
   });
   protected readonly nameStatus = signal<'idle' | 'saving' | 'saved'>('idle');
   protected readonly nameError = signal<string | null>(null);
+
+  protected readonly bio = this.fb.control(this.session.currentUser()?.bio ?? '', [
+    Validators.maxLength(BIO_MAX),
+  ]);
+  protected readonly bioMax = BIO_MAX;
+  protected readonly interests = signal<string[]>(this.session.currentUser()?.interests ?? []);
+  protected readonly interestsValid = computed(() => {
+    const count = this.interests().length;
+    return count === 0 || (count >= INTERESTS_MIN && count <= INTERESTS_MAX);
+  });
+  protected readonly interestsError = signal<string | null>(null);
+  protected readonly aboutStatus = signal<'idle' | 'saving' | 'saved'>('idle');
+  protected readonly aboutError = signal<string | null>(null);
+  /** The tags members can pick, with the labels the event filters use. */
+  private readonly tagOptions = rxResource({ stream: () => this.events.filterOptions() });
+  protected readonly tags = computed(() => valueOf(this.tagOptions)?.tags ?? []);
+  protected readonly tagsLoading = this.tagOptions.isLoading;
 
   /** True when the account shows an uploaded picture instead of its preset. */
   protected readonly hasUpload = computed(() => {
@@ -120,6 +148,56 @@ export class ProfileSettings {
     if (!control.touched || !control.errors) return null;
     if (control.hasError('server')) return control.getError('server');
     return DISPLAY_NAME_MESSAGES[Object.keys(control.errors)[0]] ?? null;
+  }
+
+  protected bioErrorText(): string | null {
+    return fieldError(this.bio, { maxlength: `Use at most ${BIO_MAX} characters.` });
+  }
+
+  protected toggleInterest(value: string): void {
+    this.interests.update((list) =>
+      list.includes(value) ? list.filter((v) => v !== value) : [...list, value],
+    );
+    this.interestsError.set(null);
+    this.aboutStatus.set('idle');
+  }
+
+  /** The API needs the display name too; the saved one is sent, so an unsaved name edit stays a draft. */
+  protected saveAbout(): void {
+    const user = this.session.currentUser();
+    if (!user || this.bio.invalid || !this.interestsValid()) {
+      this.bio.markAsTouched();
+      return;
+    }
+    this.aboutStatus.set('saving');
+    this.aboutError.set(null);
+    this.interestsError.set(null);
+    this.api.changeAbout(user.displayName, this.bio.value, this.interests()).subscribe({
+      next: (saved) => {
+        this.session.update(saved);
+        this.bio.reset(saved.bio ?? '');
+        this.interests.set(saved.interests);
+        this.aboutStatus.set('saved');
+      },
+      error: (err: HttpErrorResponse) => {
+        this.aboutStatus.set('idle');
+        const errors: Record<string, string> | undefined =
+          err.status === 400 ? err.error?.errors : undefined;
+        if (errors?.['bio']) {
+          this.bio.setErrors({ server: errors['bio'] });
+          this.bio.markAsTouched();
+        }
+        if (errors?.['interests']) this.interestsError.set(errors['interests']);
+        if (errors?.['bio'] || errors?.['interests']) return;
+        this.aboutError.set(
+          errors
+            ? Object.values(errors)[0]
+            : err.status === 429
+              ? tooMany(err)
+              : "We couldn't save your bio and interests. Check your connection and try again.",
+        );
+      },
+    });
   }
 
   protected choosePreset(preset: AvatarPreset): void {

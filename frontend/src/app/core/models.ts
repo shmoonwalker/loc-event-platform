@@ -166,3 +166,12 @@ export interface CommentPage {
   totalPages: number;
   items: EventComment[];
 }
+
+/** GET /api/users/{id}: what everyone can see of a member. */
+export interface PublicProfile {
+  displayName: string;
+  avatarUrl: string;
+  memberSince: string; // ISO instant, UTC
+  bio: string | null;
+  interests: string[]; // tag values, in the order picked
+}
