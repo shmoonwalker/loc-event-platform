@@ -81,6 +81,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/me/me-page').then((m) => m.MePage),
       },
       {
+        path: 'me/notifications',
+        title: 'Notifications – Loc',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/me/notifications-page').then((m) => m.NotificationsPage),
+      },
+      {
         path: 'me/settings',
         canActivate: [authGuard],
         loadComponent: () => import('./features/account/settings-page').then((m) => m.SettingsPage),

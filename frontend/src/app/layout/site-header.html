@@ -44,6 +44,25 @@
       </a>
     }
     <nav aria-label="Account" class="ml-auto flex flex-wrap items-center gap-3">
+      @if (session.currentUser() && !session.isAdmin()) {
+        <a
+          routerLink="/me/notifications"
+          class="relative grid size-11 place-items-center rounded-full border border-line bg-panel"
+          [attr.aria-label]="
+            unread.count() ? 'Notifications, ' + unread.count() + ' unread' : 'Notifications'
+          "
+        >
+          <app-icon name="bell" />
+          @if (unread.count()) {
+            <span
+              class="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-blush px-1 text-xs font-bold text-on-blush"
+              aria-hidden="true"
+            >
+              {{ unread.count() > 9 ? '9+' : unread.count() }}
+            </span>
+          }
+        </a>
+      }
       @if (session.currentUser()) {
         <app-account-menu />
       } @else {

@@ -388,6 +388,7 @@ describe('account settings routes', () => {
     http.expectOne('/api/cities').flush([]);
     // The profile section loads the tags members pick their interests from.
     http.match('/api/events/filter-options').forEach((req) => req.flush({ tags: [] }));
+    http.expectOne('/api/me/notifications/unread-count').flush({ count: 0 });
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe(to);

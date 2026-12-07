@@ -96,7 +96,11 @@
 </section>
 
 <ng-template #comment let-c let-reply="reply">
-  <article class="flex gap-3" [class]="c.official ? 'rounded-xl bg-sky/50 p-3' : ''">
+  <article
+    class="flex gap-3"
+    [class]="c.official ? 'rounded-xl bg-sky/50 p-3' : ''"
+    [id]="'comment-' + c.id"
+  >
     <!-- The name link below is the one keyboard and screen reader users get; the avatar repeats it for the mouse. -->
     @if (c.author?.id; as authorId) {
       <a
