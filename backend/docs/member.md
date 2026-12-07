@@ -4,7 +4,7 @@ Endpoints for a signed-in member: account security, profile, saved events, follo
 Every route needs `Authorization: Bearer <accessToken>` (see
 [Authentication](../../docs/architecture/authentication.md)); without a valid token
 the answer is `401`. The member is always the one of the token, never an id in the URL.
-The one exception is reading comments, which is public.
+The exceptions are reading comments and public profiles, which are open to everyone.
 
 The admin account does not act as a member. An admin token answers `403` (the same
 `ProblemDetail` as other `403`s) on every saved-events and followed-organizers route,
@@ -19,7 +19,8 @@ Interactive docs: `/api/docs` (OpenAPI at `/api/docs/openapi.yaml`).
 | `POST /api/me/password` | Change the password and renew the current browser's refresh cookie. `204`. |
 | `POST /api/me/email` | Request a verification link for a new email address. `202`. |
 | `DELETE /api/me` | Delete the signed-in account. `204`. |
-| `PATCH /api/me/profile` | Change the display name. Returns the account. |
+| `PATCH /api/me/profile` | Change the display name, bio and interests. Returns the account. |
+| `GET /api/users/{id}` | A member's public profile. Public. |
 | `PUT /api/me/avatar/preset` | Pick a preset avatar. Returns the account. |
 | `POST /api/me/avatar` | Upload a profile picture (`multipart/form-data`, part `file`). Returns the account. |
 | `DELETE /api/me/avatar` | Remove the profile picture. Returns the account. |
@@ -51,17 +52,28 @@ A limited request returns `429` with a `Retry-After` header.
   their normal time. The requesting browser receives a new refresh cookie.
 - Email changes also take `newEmail`. The old address remains active until the verification
   link is used. A successful verification sends a notice to the old address. An address
-  already in use receives the same empty `202` response.
+  already in use receives the same empty `202` response. The current address, after the
+  same trimming and lowercasing as registration, gets `400`.
 - Deletion removes the account, refresh, verification and password reset tokens, saved events and follows.
   Existing comments and replies keep their text and show the author as `Deleted user`.
 - Deletion also removes the uploaded profile picture from R2.
 
 ## Profile and avatar
 
-- The profile routes and `GET /api/auth/me` return the account with `avatarUrl` and
-  `avatarPreset`. `avatarUrl` is the uploaded picture when there is one, else the preset.
-- `PATCH /api/me/profile` takes `{ "displayName": "..." }` with the same rules as
-  registration: required, at most 100 characters, stored trimmed.
+- The profile routes and `GET /api/auth/me` return the account with `avatarUrl`,
+  `avatarPreset`, `bio` and `interests`. `avatarUrl` is the uploaded picture when there
+  is one, else the preset.
+- `PATCH /api/me/profile` takes `{ "displayName": "...", "bio": "...", "interests": [...] }`.
+  `displayName` has the same rules as registration: required, at most 100 characters,
+  stored trimmed.
+- `bio` is optional plain text of at most 300 characters, stored trimmed. It may not
+  contain links: no `http://` or `https://` URLs, no `www.` addresses and no bare
+  domains such as `example.com`. An empty or blank bio removes it.
+- `interests` is a list of event tag values from `GET /api/tags`: 5 to 8 different ones,
+  or an empty list to remove them all. They are stored as the tag value, in the order
+  sent.
+- Leaving `bio` or `interests` out keeps the current value. Invalid values get `400`
+  with the field in `errors`, and nothing changes.
 - Presets: `SUN`, `MOON`, `LEAF`, `WAVE`, `MOUNTAIN`, `STAR`, `FLOWER`, `CLOUD`. A new
   account gets a random one. Their images ship with the frontend, so the preset
   `avatarUrl` is a path on the frontend origin, such as `/avatars/sun.svg`.
@@ -75,6 +87,14 @@ A limited request returns `429` with a `Retry-After` header.
 - Uploads are limited to 5 per hour per member (`429` with `Retry-After`).
 - `DELETE /api/me/avatar` removes the picture and shows the preset again. Without a
   picture it changes nothing.
+
+## Public profile
+
+`GET /api/users/{id}` answers everyone, signed in or not, with
+`{ displayName, avatarUrl, memberSince, bio, interests }` of a verified member. `id` is
+the account id. It never shows the email address, saved events or followed organizers.
+Deleted accounts are removed, so they answer `404` like an id that never existed.
+Unverified and admin accounts also answer `404`. An id that is not a UUID gets `400`.
 
 ## Saved events
 
@@ -161,7 +181,7 @@ A limited request returns `429` with a `Retry-After` header.
 
 ```text
 user/
-  controller/  ProfileController, SavedEventController, FollowedOrganizerController, CommentController
+  controller/  ProfileController, PublicProfileController, SavedEventController, FollowedOrganizerController, CommentController
   service/     ProfileService, AvatarImages, AvatarStorage, SavedEventService, FollowedOrganizerService,
                CommentService
   model/       Comment (JPA entity; guards replies, edits and deletes)
@@ -193,6 +213,9 @@ user/
 
 - `app.app_user.avatar_preset` holds the preset, `avatar_key` the R2 object key of the
   uploaded picture (null without one).
+- `app.app_user.bio` holds the trimmed bio (null without one) and `interests` a `text[]`
+  of tag values, empty or 5 to 8 long. The request is validated against the `EventTag`
+  list, the same tags `/api/events?tag=` accepts.
 - Pictures are stored in a public Cloudflare R2 bucket and loaded by browsers from the
   bucket's own domain (`AVATAR_PUBLIC_URL`), never through the API. Each upload gets a
   new key, `avatars/<userId>/<random>.jpg`, served with a one-year immutable cache.
@@ -201,7 +224,7 @@ user/
 
 ## Tests
 
-`SavedEventHttpTest`, `FollowedOrganizerHttpTest` and `CommentHttpTest` run against real
+`SavedEventHttpTest`, `FollowedOrganizerHttpTest`, `CommentHttpTest` and `ProfileHttpTest` run against real
 PostgreSQL (Testcontainers, Docker needed). `CommentRateLimitHttpTest`
 also starts Redis to check the comment rate limit.
 
