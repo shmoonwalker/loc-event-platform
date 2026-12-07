@@ -12,7 +12,9 @@ import java.util.List;
 import java.util.UUID;
 import nl.loc.backend.config.ratelimit.RateLimitPolicy;
 import nl.loc.backend.config.ratelimit.RateLimiter;
+import nl.loc.backend.event.controller.BrowseCriteriaParser;
 import nl.loc.backend.photo.dto.EventPhotoResponse;
+import nl.loc.backend.photo.dto.PhotoPage;
 import nl.loc.backend.photo.model.PhotoVariant;
 import nl.loc.backend.photo.service.EventPhotoImages;
 import nl.loc.backend.photo.service.EventPhotoService;
@@ -90,15 +92,42 @@ public class EventPhotoController {
     }
 
     @GetMapping("/events/{eventId}/photos")
-    @Operation(summary = "Approved photos", description = "Public. Approved photos of the event, newest first.")
+    @Operation(
+            summary = "Approved photos",
+            description = "Public. Approved photos of the event and of every visible event that shares an organizer "
+                    + "with it, newest first. Each photo carries its own eventId and eventTitle. "
+                    + "page from 0, size 1-20, default 20.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Approved photos. Empty when none are approved."),
-            @ApiResponse(responseCode = "404", description = "The event is unknown or withdrawn.",
+            @ApiResponse(responseCode = "200", description = "One page of approved photos. Empty when none are approved."),
+            @ApiResponse(responseCode = "400", description = "page or size is out of range.",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "The event is unknown, withdrawn or hidden.",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
-    public List<EventPhotoResponse> approved(
-            @Parameter(description = "Show id, or an older event id.") @PathVariable UUID eventId) {
-        return eventPhotoService.approved(eventId);
+    public PhotoPage approved(
+            @Parameter(description = "Show id, or an older event id.") @PathVariable UUID eventId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return eventPhotoService.approved(eventId, BrowseCriteriaParser.page(page), BrowseCriteriaParser.size(size));
+    }
+
+    @GetMapping("/organizers/{id}/photos")
+    @Operation(
+            summary = "Organizer photos",
+            description = "Public. Approved photos of every visible event that lists the organizer, newest first. "
+                    + "page from 0, size 1-20, default 20.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "One page of approved photos. Empty when none are approved."),
+            @ApiResponse(responseCode = "400", description = "page or size is out of range.",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "The organizer is unknown.",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    public PhotoPage organizerPhotos(
+            @Parameter(description = "Organizer id.") @PathVariable UUID id,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return eventPhotoService.organizerApproved(id, BrowseCriteriaParser.page(page), BrowseCriteriaParser.size(size));
     }
 
     @GetMapping("/me/events/{eventId}/photos")

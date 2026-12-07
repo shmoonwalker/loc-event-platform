@@ -1,15 +1,20 @@
 # Event photos
 
 A signed-in member can upload photos of a show. A new photo is `PENDING` until an
-admin approves it. Pending and rejected photos are never on the public list and
+admin approves it. Pending and rejected photos are never on a public list and
 never get a public storage URL. The original upload is not stored.
+
+Approved photos belong to the organizer as well as the show. The organizer page
+and every event page of that organizer show the approved photos of all their
+visible shows.
 
 Interactive docs: `/api/docs` (OpenAPI at `/api/docs/openapi.yaml`).
 
 | Endpoint | Who | Purpose |
 | --- | --- | --- |
 | `POST /api/events/{eventId}/photos` | member | Upload one photo. `201` with the photo, status `PENDING`. |
-| `GET /api/events/{eventId}/photos` | anyone | Approved photos, newest first. |
+| `GET /api/events/{eventId}/photos?page=&size=` | anyone | One page of approved photos of this show and of every visible show that shares an organizer with it, newest first. |
+| `GET /api/organizers/{id}/photos?page=&size=` | anyone | One page of approved photos of every visible show that lists the organizer, newest first. |
 | `GET /api/me/events/{eventId}/photos` | member | The caller's photos, every status, newest first. |
 | `DELETE /api/events/{eventId}/photos/{photoId}` | owner | Delete that photo and its stored files. `204`. |
 | `GET /api/events/{eventId}/photos/{photoId}/file?variant=card\|full` | see below | Stream the JPEG. |
@@ -44,6 +49,39 @@ When `EVENT_PHOTO_PUBLIC_URL` is set, an approved photo's `cardUrl` and `fullUrl
 Until that variable is set, and for every pending or rejected photo, those fields
 are the file route above. A photo that is not approved never gets a public URL.
 
+## Public lists
+
+Both public lists return a page, like `GET /api/events`: `page` from 0, `size`
+1 to 20, default 20. Anything else is `400`.
+
+```json
+{
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1,
+  "items": []
+}
+```
+
+`items` are [photos](#photo). Each keeps the `eventId` and `eventTitle` of its own
+show, and its `cardUrl` and `fullUrl` use that show, so a photo from another show
+of the organizer can be labelled and linked.
+
+- A visible show has at least one snapshot that is not `UNAVAILABLE` and is not
+  hidden by an admin. Past shows count. Photos of withdrawn or hidden shows are
+  left out.
+- A show matches an organizer when its snapshot lists them in `organizers`
+  (`locOrganizerId`). A show with several organizers counts for each of them.
+- On the event list, the show's own photos are always included. A show without
+  organizers lists only its own photos.
+- The event list is `404` when the show is unknown, withdrawn or hidden. The
+  organizer list is `404` for an unknown organizer id, and an empty page for a
+  known organizer with no approved photos.
+
+The lists start from the shows that have approved photos and check each one
+through the `loc_group_id` index, so a request never scans every snapshot.
+
 ## Upload
 
 `multipart/form-data` with one part named `file`. JPEG, PNG or WebP, recognised
@@ -68,7 +106,7 @@ If no R2 settings exist, the upload answers `503` and nothing is stored.
 
 ## Reading and deleting
 
-The public list is approved photos only. The file route streams `image/jpeg`.
+The public lists are approved photos only. The file route streams `image/jpeg`.
 `variant` must be `card` or `full`; anything else is `400`. An approved file is
 public. A pending or rejected file is `401` when signed out and `403` for any
 other member. The owner and an admin can read it.

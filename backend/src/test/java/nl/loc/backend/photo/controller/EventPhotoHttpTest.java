@@ -1,6 +1,7 @@
 package nl.loc.backend.photo.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -20,11 +21,13 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import nl.loc.backend.photo.JpegFixtures;
 import nl.loc.backend.photo.service.EventPhotoStorage;
@@ -107,6 +110,8 @@ class EventPhotoHttpTest {
         jdbc.sql("DELETE FROM app.event_photo").update();
         userRepository.deleteAll();
         jdbc.sql("DELETE FROM publication.event_snapshot").update();
+        jdbc.sql("DELETE FROM app.hidden_event").update();
+        jdbc.sql("DELETE FROM publication.organizer_identity").update();
         alice = userRepository.save(new UserAccount("alice@example.com", "Alice", "hash", Instant.now()));
         bob = userRepository.save(new UserAccount("bob@example.com", "Bob", "hash", Instant.now()));
         admin = userRepository.save(new UserAccount("ada@example.com", "Ada", "hash", Instant.now()));
@@ -131,7 +136,7 @@ class EventPhotoHttpTest {
 
         mockMvc.perform(get("/api/events/{eventId}/photos", SHOW_ID))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.items").isEmpty());
         mockMvc.perform(get("/api/events/{eventId}/photos/{photoId}/file", SHOW_ID, photoId)
                         .param("variant", "card"))
                 .andExpect(status().isUnauthorized());
@@ -155,9 +160,10 @@ class EventPhotoHttpTest {
 
         mockMvc.perform(get("/api/events/{eventId}/photos", SHOW_ID))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(photoId))
-                .andExpect(jsonPath("$[0].status").value("APPROVED"));
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(photoId))
+                .andExpect(jsonPath("$.items[0].status").value("APPROVED"));
     }
 
     @Test
@@ -242,7 +248,7 @@ class EventPhotoHttpTest {
                 .andExpect(jsonPath("$.status").value("REJECTED"))
                 .andExpect(jsonPath("$.cardUrl").value(file(SHOW_ID, photoId, "card")));
         mockMvc.perform(get("/api/events/{eventId}/photos", SHOW_ID))
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.items").isEmpty());
     }
 
     @Test
@@ -344,6 +350,98 @@ class EventPhotoHttpTest {
                 .andExpect(jsonPath("$.detail").value("Photo uploads are not available right now"));
     }
 
+    @Test
+    void approvedPhotosOfEveryVisibleShowOfAnOrganizerShowOnTheOrganizerAndOnEachOfTheirEvents() throws Exception {
+        UUID orgA = organizer("a");
+        UUID orgB = organizer("b");
+        UUID quiet = organizer("quiet");
+        UUID solo = UUID.randomUUID();
+        UUID shared = UUID.randomUUID();
+        UUID onlyB = UUID.randomUUID();
+        UUID hidden = UUID.randomUUID();
+        UUID withdrawn = UUID.randomUUID();
+        UUID noOrganizer = UUID.randomUUID();
+        publishShow(solo, "Solo night", "PAST", orgA);
+        publishShow(shared, "Shared night", "UPCOMING", orgA, orgB);
+        publishShow(onlyB, "B night", "UPCOMING", orgB);
+        publishShow(hidden, "Hidden night", "UPCOMING", orgA);
+        publishShow(withdrawn, "Withdrawn night", "UNAVAILABLE", orgA);
+        publishShow(noOrganizer, "No organizer night", "UPCOMING");
+        jdbc.sql("INSERT INTO app.hidden_event (event_id, reason) VALUES (:id, 'spam')").param("id", hidden).update();
+
+        UUID soloPhoto = photo(solo, "APPROVED", 50);
+        photo(solo, "PENDING", 1);
+        photo(solo, "REJECTED", 2);
+        UUID sharedPhoto = photo(shared, "APPROVED", 40);
+        UUID onlyBPhoto = photo(onlyB, "APPROVED", 30);
+        photo(hidden, "APPROVED", 3);
+        photo(withdrawn, "APPROVED", 4);
+        UUID noOrganizerPhoto = photo(noOrganizer, "APPROVED", 5);
+
+        mockMvc.perform(get("/api/organizers/{id}/photos", orgA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.items[*].id", contains(ids(sharedPhoto, soloPhoto))))
+                .andExpect(jsonPath("$.items[0].eventId").value(shared.toString()))
+                .andExpect(jsonPath("$.items[0].eventTitle").value("Shared night"))
+                .andExpect(jsonPath("$.items[1].eventId").value(solo.toString()))
+                .andExpect(jsonPath("$.items[1].eventTitle").value("Solo night"));
+        mockMvc.perform(get("/api/organizers/{id}/photos", orgB))
+                .andExpect(jsonPath("$.items[*].id", contains(ids(onlyBPhoto, sharedPhoto))));
+
+        mockMvc.perform(get("/api/events/{eventId}/photos", solo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id", contains(ids(sharedPhoto, soloPhoto))));
+        mockMvc.perform(get("/api/events/{eventId}/photos", shared))
+                .andExpect(jsonPath("$.items[*].id", contains(ids(onlyBPhoto, sharedPhoto, soloPhoto))))
+                .andExpect(jsonPath("$.items[0].eventTitle").value("B night"));
+        mockMvc.perform(get("/api/events/{eventId}/photos", onlyB))
+                .andExpect(jsonPath("$.items[*].id", contains(ids(onlyBPhoto, sharedPhoto))));
+        mockMvc.perform(get("/api/events/{eventId}/photos", noOrganizer))
+                .andExpect(jsonPath("$.items[*].id", contains(ids(noOrganizerPhoto))));
+        mockMvc.perform(get("/api/events/{eventId}/photos", hidden)).andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/organizers/{id}/photos", quiet))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.items").isEmpty());
+        mockMvc.perform(get("/api/organizers/{id}/photos", UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Organizer not found."));
+    }
+
+    @Test
+    void bothAlbumsArePagedLikeTheEventList() throws Exception {
+        UUID org = organizer("paged");
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        publishShow(first, "First", "UPCOMING", org);
+        publishShow(second, "Second", "UPCOMING", org);
+        photo(first, "APPROVED", 30);
+        UUID middle = photo(second, "APPROVED", 20);
+        photo(first, "APPROVED", 10);
+
+        mockMvc.perform(get("/api/organizers/{id}/photos", org).param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.items[*].id", contains(ids(middle))));
+        mockMvc.perform(get("/api/events/{eventId}/photos", first).param("page", "1").param("size", "2"))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1));
+        mockMvc.perform(get("/api/organizers/{id}/photos", org).param("size", "21"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/events/{eventId}/photos", first).param("page", "-1"))
+                .andExpect(status().isBadRequest());
+    }
+
     private ResultActions upload(String token, UUID eventId, byte[] bytes) throws Exception {
         return mockMvc.perform(uploadRequest(eventId, bytes).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
@@ -423,6 +521,53 @@ class EventPhotoHttpTest {
                          "schedule": {"starts_at": "2998-01-01T20:00:00Z"},
                          "validUntil": "2999-01-01T00:00:00Z"}""")
                 .update();
+    }
+
+    private UUID organizer(String externalId) {
+        return jdbc.sql("""
+                INSERT INTO publication.organizer_identity (source, external_id) VALUES ('test', :externalId)
+                RETURNING loc_organizer_id
+                """).param("externalId", externalId).query(UUID.class).single();
+    }
+
+    private void publishShow(UUID showId, String title, String state, UUID... organizers) {
+        String list = Arrays.stream(organizers)
+                .map(id -> "{\"locOrganizerId\": \"" + id + "\", \"name\": \"Org\"}")
+                .collect(Collectors.joining(", "));
+        jdbc.sql("""
+                INSERT INTO publication.event_snapshot (
+                    loc_occurrence_id, loc_event_id, loc_group_id, revision, discoverable, state, payload,
+                    first_published_at, updated_at
+                ) VALUES (
+                    :occurrenceId, :showId, :showId, 1, true, :state, CAST(:payload AS jsonb), now(), now()
+                )
+                """)
+                .param("occurrenceId", UUID.randomUUID())
+                .param("showId", showId)
+                .param("state", state)
+                .param("payload", """
+                        {"title": "%s", "organizers": [%s], "location": {"type": "ONLINE"},
+                         "schedule": {"starts_at": "2998-01-01T20:00:00Z"},
+                         "validUntil": "2999-01-01T00:00:00Z"}""".formatted(title, list))
+                .update();
+    }
+
+    private UUID photo(UUID showId, String status, int minutesAgo) {
+        return jdbc.sql("""
+                INSERT INTO app.event_photo (event_id, uploader_id, status, created_at)
+                VALUES (:showId, :uploaderId, :status, now() - make_interval(mins => :minutesAgo))
+                RETURNING id
+                """)
+                .param("showId", showId)
+                .param("uploaderId", alice.getId())
+                .param("status", status)
+                .param("minutesAgo", minutesAgo)
+                .query(UUID.class)
+                .single();
+    }
+
+    private static String[] ids(UUID... ids) {
+        return Arrays.stream(ids).map(UUID::toString).toArray(String[]::new);
     }
 
     private static final class RecordingStorage {
