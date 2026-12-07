@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 export type PhotoStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -27,9 +27,16 @@ export interface EventPhoto {
 export class PhotosApi {
   private readonly http = inject(HttpClient);
 
-  /** Public. Approved photos only. */
+  /** Public. Approved photos of this event and of the organizer's other events; the API's first page. */
   list(eventId: string): Observable<EventPhoto[]> {
-    return this.http.get<EventPhoto[]>(`/api/events/${encodeURIComponent(eventId)}/photos`);
+    return (
+      this.http
+        .get<EventPhoto[] | { items: EventPhoto[] }>(
+          `/api/events/${encodeURIComponent(eventId)}/photos`,
+        )
+        // shortcut: also reads the older plain list, so this can deploy before the paged API; drop it with the organizer album
+        .pipe(map((body) => (Array.isArray(body) ? body : body.items)))
+    );
   }
 
   /** The signed-in member's photos of this event, every status. 401 when signed out. */
