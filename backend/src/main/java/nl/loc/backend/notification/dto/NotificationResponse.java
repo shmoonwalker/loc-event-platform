@@ -12,14 +12,16 @@ public record NotificationResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         UUID id,
 
-        @Schema(description = "What happened. COMMENT_REPLY: someone replied to the member's comment.",
+        @Schema(description = "What happened: COMMENT_REPLY, SAVED_EVENT_CHANGED, SAVED_EVENT_REMINDER "
+                + "or FOLLOWED_ORGANIZER_NEW_EVENT.",
                 requiredMode = Schema.RequiredMode.REQUIRED)
         NotificationType type,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         NotificationPayload payload,
 
-        @Schema(description = "Current display name of whoever replied; null once their account is deleted.",
+        @Schema(description = "COMMENT_REPLY: current display name of whoever replied; null once their "
+                + "account is deleted, and for every other type.",
                 example = "Anouk")
         String replierName,
 

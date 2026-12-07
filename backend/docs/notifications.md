@@ -1,7 +1,14 @@
 # Notifications
 
-A signed-in member gets an in-app notification when someone else replies to their
-comment, official admin replies included. There are no email notifications.
+A signed-in member gets an in-app notification when:
+
+- someone else replies to their comment, official admin replies included (`COMMENT_REPLY`);
+- an event they saved changes date, time or place, is cancelled, is no longer available,
+  or is hidden by an admin (`SAVED_EVENT_CHANGED`);
+- an event they saved starts tomorrow, Amsterdam time (`SAVED_EVENT_REMINDER`);
+- an organizer they follow has a new event (`FOLLOWED_ORGANIZER_NEW_EVENT`).
+
+Only members get them, never admins. There are no email or push notifications.
 
 Interactive docs: `/api/docs` (OpenAPI at `/api/docs/openapi.yaml`).
 
@@ -42,21 +49,132 @@ or an unknown notification id is `404`, never `403`. An id that is not a UUID is
 }
 ```
 
-`type` is `COMMENT_REPLY`. `eventId` is the show id, so `/events/{eventId}` opens it.
-`replierName` is the replier's current display name, or `null` once they deleted their
-account. `official` is `true` for an official admin reply.
+`payload` depends on `type`; fields a type does not use are left out. Every payload has
+`eventId`, the show id, so `/events/{eventId}` opens it. `replierName` is only for
+`COMMENT_REPLY`: the replier's current display name, or `null` once they deleted their
+account. It is `null` for the other types.
+
+### `COMMENT_REPLY`
+
+```json
+{ "eventId": "…", "commentId": "…", "replyId": "…", "official": false }
+```
+
+`official` is `true` for an official admin reply.
+
+### `SAVED_EVENT_CHANGED`
+
+```json
+{
+  "eventId": "…",
+  "title": "Late night jazz",
+  "changes": ["DATE", "TIME"],
+  "startsAt": "2030-06-02T20:00:00Z",
+  "previousStartsAt": "2030-06-01T18:00:00Z"
+}
+```
+
+`changes` lists one or more of:
+
+| Change | Meaning |
+| --- | --- |
+| `DATE` | Start or end date changed. |
+| `TIME` | Start or end time changed. |
+| `PLACE` | Location type, venue name, address or city changed. Coordinates alone do not count. |
+| `CANCELLED` | The event was cancelled. |
+| `HIDDEN` | An admin hid the event. |
+
+`startsAt` is the start of the performance after the change. `previousStartsAt` is only
+there with `DATE` or `TIME`. A `HIDDEN` payload has only `eventId`, `title` and `changes`.
+
+### `SAVED_EVENT_REMINDER`
+
+```json
+{ "eventId": "…", "title": "Late night jazz", "startsAt": "2030-06-02T18:00:00Z" }
+```
+
+`startsAt` is the earliest performance of the show tomorrow.
+
+### `FOLLOWED_ORGANIZER_NEW_EVENT`
+
+```json
+{
+  "eventId": "…",
+  "title": "Late night jazz",
+  "startsAt": "2030-06-02T18:00:00Z",
+  "organizerId": "…",
+  "organizerName": "Paradiso"
+}
+```
+
+`startsAt` is the first published performance. `organizerId` and `organizerName` name the
+first organizer of the event that the member follows.
 
 ## When one is created
+
+Every type:
+
+- Members only; an admin who saved an event or follows an organizer gets nothing.
+- A type that is off creates nothing. Turning it on again does not bring back missed ones.
+- The same change never creates the same notification twice, also when a job runs again or
+  the backend restarts: each catalog notification has a dedupe key, unique per member and type.
+
+### `COMMENT_REPLY`
 
 - Created in the same transaction as the reply, so a failed reply leaves none.
 - Replying to your own comment creates nothing.
 - A comment whose author deleted their account gets none.
-- A type that is off creates nothing. Turning it on again does not bring back missed ones.
+
+### From the publication change log
+
+Every 5 minutes (`CatalogNotificationService.processChanges`) the backend reads new rows of
+`publication.change_log`, which the data app writes for every new revision of a published
+performance. It reads them in log order, 500 at a time. The notifications of a batch and
+the cursor (`app.notification_cursor`, the last `sequence` read) are saved in one
+transaction, with the cursor row locked, so two backend instances never read the same batch.
+The very first run sets the cursor to the end of the log and notifies nobody, so old changes
+never notify.
+
+A saved event is a show: saving any performance saves all of them, so every member who
+saved one of its performances is told.
+
+- `SAVED_EVENT_CHANGED`: the revision is compared with the previous revision of the same
+  performance. Only the start and end date and time, the place and cancellation count;
+  any other change in the payload notifies nobody. A performance that stops being
+  published notifies only when it was cancelled (`CANCELLED`); a withdrawal for any other
+  reason, such as stale source data, often comes back and notifies nobody. One notification per member per
+  revision of a performance (key `changed:{show}:{performance}:{revision}`). Performances that
+  already started and hidden shows notify nobody. A performance's first revision is never
+  a change.
+- `FOLLOWED_ORGANIZER_NEW_EVENT`: the first time any performance of a show is in the log,
+  members following one of its organizers (`locOrganizerId`) are told. A new date of a show
+  that was already published is not a new event. Only when the performance is still
+  published, has not started and the show is not hidden. One per member per show (key `new:{show}`).
+
+### `SAVED_EVENT_CHANGED` for a hidden event
+
+Created in the same transaction as the admin hide, for members who saved the show, only
+when the show still has a published performance to come. Hiding a hidden show again
+creates nothing (key `hidden:{show}:{hidden at}`); unhiding creates nothing.
+
+### `SAVED_EVENT_REMINDER`
+
+Every day at 10:00 Amsterdam time (`CatalogNotificationService.sendReminders`) for saved
+shows with a published performance whose start date in Amsterdam is tomorrow. Not for hidden
+shows. One per member per show per day (key `reminder:{show}:{date}`). A day the backend is
+down at 10:00 sends no reminders.
 
 ## Settings
 
 ```json
-{ "enabled": { "COMMENT_REPLY": true } }
+{
+  "enabled": {
+    "COMMENT_REPLY": true,
+    "SAVED_EVENT_CHANGED": true,
+    "SAVED_EVENT_REMINDER": true,
+    "FOLLOWED_ORGANIZER_NEW_EVENT": false
+  }
+}
 ```
 
 Every type is on until the member turns it off. `PUT` takes the same shape and sets
@@ -67,8 +185,11 @@ token no longer exists.
 ## Storage and retention
 
 - `app.notification`: `id`, `user_id`, `type`, `payload` (jsonb), `created_at`,
-  `read_at`. Indexed on `(user_id, created_at DESC, id DESC)` for the list and on
-  `user_id` where `read_at` is null for the unread count.
+  `read_at`, `dedupe_key`. Indexed on `(user_id, created_at DESC, id DESC)` for the list
+  and on `user_id` where `read_at` is null for the unread count. `(user_id, type, dedupe_key)`
+  is unique; `COMMENT_REPLY` has no key.
+- `app.notification_cursor`: `name` (`change_log`) and `last_sequence`, how far the change
+  log was read.
 - `app.notification_setting`: primary key `(user_id, type)`, `enabled`. No row means on.
 - Both are deleted with the account.
 - Notifications older than 90 days, read or not, are deleted every night at 03:45
@@ -76,10 +197,11 @@ token no longer exists.
 
 ## Tests
 
-`NotificationHttpTest` runs against real PostgreSQL (Testcontainers, Docker needed).
-`NotificationServiceTest` covers when a reply creates a notification without Docker.
+`NotificationHttpTest` and `CatalogNotificationHttpTest` run against real PostgreSQL
+(Testcontainers, Docker needed). `NotificationServiceTest` covers when a reply creates a
+notification without Docker.
 
 ```bash
 cd backend
-./mvnw test -Dtest=NotificationHttpTest,NotificationServiceTest checkstyle:check
+./mvnw test -Dtest=NotificationHttpTest,CatalogNotificationHttpTest,NotificationServiceTest checkstyle:check
 ```

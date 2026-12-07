@@ -25,3 +25,13 @@ CREATE TABLE publication.organizer_identity (
     external_id TEXT NOT NULL,
     UNIQUE (source, external_id)
 );
+
+CREATE TABLE publication.change_log (
+    sequence BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    loc_occurrence_id UUID NOT NULL,
+    revision BIGINT NOT NULL,
+    operation TEXT NOT NULL CHECK (operation IN ('UPSERT', 'WITHDRAW')),
+    payload JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    UNIQUE (loc_occurrence_id, revision)
+);
