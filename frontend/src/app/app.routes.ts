@@ -106,6 +106,14 @@ export const routes: Routes = [
               import('./features/account/security-settings').then((m) => m.SecuritySettings),
           },
           {
+            path: 'notifications',
+            title: 'Notifications – Account settings – Loc',
+            loadComponent: () =>
+              import('./features/account/notification-settings').then(
+                (m) => m.NotificationSettings,
+              ),
+          },
+          {
             path: 'account',
             title: 'Account – Account settings – Loc',
             loadComponent: () =>
