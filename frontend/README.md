@@ -14,7 +14,7 @@ This Angular application is Loc's user interface. It has these pages:
 | `/forgot-password`           | Ask for a password reset link; always shows the same "check your email", whether or not the email has an account                                |
 | `/reset-password`            | Opened from the reset email; choose a new password, which signs out every session, or request a new link when this one is invalid or expired    |
 | `/me`                        | Signed in: the dashboard with saved events and followed organizers                                                                              |
-| `/me/notifications`          | Signed in: replies to the member's comments, newest first, with mark read and mark all read                                                     |
+| `/me/notifications`          | Signed in: the member's notifications, newest first, with mark read and mark all read                                                           |
 | `/me/settings/profile`       | Signed in: change the name, bio and interests, pick a preset avatar, or upload a picture (cropped and zoomed in a round preview), and remove it |
 | `/me/settings/security`      | Signed in: change the email (the current one is shown) or the password                                                                          |
 | `/me/settings/notifications` | Signed in: turn each notification type on or off                                                                                                |
@@ -165,7 +165,9 @@ exists". The endpoint is in the [Member API](../backend/docs/member.md).
 
 ### Notifications
 
-A member gets a notification when someone else replies to their comment. The bell in the
+A member gets a notification when someone else replies to their comment, when an event
+they saved moves, gets a new location, is cancelled or is hidden, the day before an event
+they saved starts, and when an organizer they follow adds an event. The bell in the
 header links to `/me/notifications` and shows the unread count ("9+" above nine; none at
 zero); its label says the count. `UnreadNotifications` keeps that count for the header and
 the page: it loads when a member account starts, every minute while the tab is visible,
@@ -174,11 +176,19 @@ is asked while the tab is hidden, signed out or for the admin account.
 
 The page lists notifications newest first, one page at a time. Unread ones carry a "New"
 label and a Mark as read button; Mark all as read appears while anything is unread.
-Opening a notification marks it read and opens the event at the reply (comments and
-replies have `comment-{id}` element ids, scrolled to once the comments load). A reply on a
-later comments page, or one that was removed, just opens the event. The Notifications
-section of the account settings has one switch per type ("Replies to my comments"); a
-click saves it at once and says "Saved." or that it failed. The endpoints are in
+Each type has its own text, for example "Bram replied to your comment", "Jazz Night moved
+to Sat, 10 Oct 2026, 20:30 (was Fri, 9 Oct 2026, 20:00)", "Jazz Night has a new location",
+"Jazz Night was cancelled", "Jazz Night is no longer available", "Jazz Night starts
+tomorrow at 20:30" and "Paradiso has a new event: Jazz Night"; times are Amsterdam time.
+A type the page does not know shows "New notification".
+Opening a notification marks it read and opens its event page; a reply opens at the reply
+(comments and replies have `comment-{id}` element ids, scrolled to once the comments
+load). A reply on a later comments page, or one that was removed, just opens the event. An
+event that no longer exists still opens, and its page says so. The Notifications section
+of the account settings has one switch per type the API returns ("Replies to my
+comments", "Changes to events I saved", "A reminder the day before an event I saved",
+"New events from organizers I follow"; a type without a label shows its name); a click
+saves it at once and says "Saved." or that it failed. The endpoints are in
 [Notifications](../backend/docs/notifications.md).
 
 ### Saved events

@@ -333,6 +333,50 @@ describe('SettingsPage', () => {
       );
     });
 
+    it('has a labelled switch for every type the API returns, an unknown one by its name', async () => {
+      const { http, el, settle } = await open('/me/settings/notifications');
+      http.expectOne(SETTINGS).flush({
+        enabled: {
+          COMMENT_REPLY: true,
+          SAVED_EVENT_CHANGED: true,
+          SAVED_EVENT_REMINDER: true,
+          FOLLOWED_ORGANIZER_NEW_EVENT: false,
+          SOMETHING_NEW: true,
+        },
+      });
+      await settle();
+      const switches = [...el.querySelectorAll('button[role="switch"]')];
+
+      expect(switches.map((s) => s.textContent?.trim())).toEqual([
+        'Replies to my comments',
+        'Changes to events I saved',
+        'A reminder the day before an event I saved',
+        'New events from organizers I follow',
+        'SOMETHING_NEW',
+      ]);
+      expect(switches[3].getAttribute('aria-checked')).toBe('false');
+
+      (switches[2] as HTMLButtonElement).click();
+      const req = http.expectOne(SETTINGS);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ enabled: { SAVED_EVENT_REMINDER: false } });
+      req.flush({
+        enabled: {
+          COMMENT_REPLY: true,
+          SAVED_EVENT_CHANGED: true,
+          SAVED_EVENT_REMINDER: false,
+          FOLLOWED_ORGANIZER_NEW_EVENT: false,
+          SOMETHING_NEW: true,
+        },
+      });
+      await settle();
+
+      expect(el.querySelectorAll('button[role="switch"]')[2].getAttribute('aria-checked')).toBe(
+        'false',
+      );
+      expect(el.querySelector('button[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
+    });
+
     it('keeps the switch as it was when saving fails', async () => {
       const { http, section, toggle, settle } = await openNotifications(true);
       toggle().click();

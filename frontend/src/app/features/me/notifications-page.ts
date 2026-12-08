@@ -3,13 +3,14 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AppNotification, NotificationsApi } from '../../core/notifications-api';
 import { valueOf } from '../../core/resource';
-import { formatWhen } from '../../core/time';
+import { formatTime, formatWhen } from '../../core/time';
 import { UnreadNotifications } from '../../core/unread-notifications';
 import { ErrorState } from '../../shared/error-state/error-state';
 import { Pagination } from '../../shared/pagination/pagination';
 
 /**
- * The member's notifications, newest first. Opening one marks it read and goes to the reply on the event page.
+ * The member's notifications, newest first. Opening one marks it read and goes to its event page,
+ * at the reply for a comment reply.
  * Every read change also refreshes the unread count in the header.
  */
 @Component({
@@ -34,9 +35,30 @@ export class NotificationsPage {
   protected readonly when = (iso: string) => formatWhen(iso, iso);
 
   protected text(n: AppNotification): string {
-    if (n.type !== 'COMMENT_REPLY') return 'New notification';
-    const who = n.replierName ?? 'A deleted member';
-    return `${who} replied${n.payload.official ? ' officially' : ''} to your comment`;
+    const { title, changes = [], startsAt = '', previousStartsAt } = n.payload;
+    switch (n.type) {
+      case 'COMMENT_REPLY': {
+        const who = n.replierName ?? 'A deleted member';
+        return `${who} replied${n.payload.official ? ' officially' : ''} to your comment`;
+      }
+      case 'SAVED_EVENT_REMINDER':
+        return `${title} starts tomorrow at ${formatTime(startsAt)}`;
+      case 'FOLLOWED_ORGANIZER_NEW_EVENT':
+        return `${n.payload.organizerName} has a new event: ${title}`;
+      case 'SAVED_EVENT_CHANGED': {
+        if (changes.includes('HIDDEN')) return `${title} is no longer available`;
+        if (changes.includes('CANCELLED')) return `${title} was cancelled`;
+        const parts = [];
+        if (changes.includes('DATE') || changes.includes('TIME')) {
+          const was = previousStartsAt ? ` (was ${this.when(previousStartsAt)})` : '';
+          parts.push(`moved to ${this.when(startsAt)}${was}`);
+        }
+        if (changes.includes('PLACE')) parts.push('has a new location');
+        return `${title} ${parts.join(' and ') || 'has changed'}`;
+      }
+      default:
+        return 'New notification';
+    }
   }
 
   protected markRead(n: AppNotification): void {

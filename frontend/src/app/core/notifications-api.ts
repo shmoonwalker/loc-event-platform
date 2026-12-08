@@ -5,8 +5,20 @@ import { Observable } from 'rxjs';
 /** One notification. eventId is the show id, so /events/{eventId} opens it. */
 export interface AppNotification {
   id: string;
-  type: string; // COMMENT_REPLY
-  payload: { eventId: string; commentId: string; replyId: string; official: boolean };
+  type: string; // COMMENT_REPLY, SAVED_EVENT_CHANGED, SAVED_EVENT_REMINDER or FOLLOWED_ORGANIZER_NEW_EVENT
+  /** Fields a type does not use are absent. */
+  payload: {
+    eventId: string;
+    commentId?: string; // COMMENT_REPLY
+    replyId?: string; // COMMENT_REPLY
+    official?: boolean; // COMMENT_REPLY
+    title?: string;
+    changes?: string[]; // SAVED_EVENT_CHANGED: DATE, TIME, PLACE, CANCELLED, HIDDEN
+    startsAt?: string; // ISO instant, UTC; absent when HIDDEN
+    previousStartsAt?: string; // only with DATE or TIME
+    organizerId?: string; // FOLLOWED_ORGANIZER_NEW_EVENT
+    organizerName?: string; // FOLLOWED_ORGANIZER_NEW_EVENT
+  };
   replierName: string | null; // null once the replier deleted their account
   createdAt: string; // ISO instant, UTC
   read: boolean;
@@ -20,7 +32,7 @@ export interface NotificationPage {
   items: AppNotification[];
 }
 
-/** The on/off switch per notification type, e.g. { COMMENT_REPLY: true }. */
+/** The on/off switch per notification type, e.g. { COMMENT_REPLY: true, SAVED_EVENT_REMINDER: false }. */
 export interface NotificationSwitches {
   enabled: Record<string, boolean>;
 }
