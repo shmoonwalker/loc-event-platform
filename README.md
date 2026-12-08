@@ -16,8 +16,8 @@ Loc is a platform for discovering local events in the Netherlands. It collects e
 
 - Search events by text, and filter them by city, category, tag, date range, time of day, and in person or online.
 - A homepage with rails for tonight, this weekend, near you and online, above the full event list.
-- Event pages with the address, map coordinates, images, organizers, every upcoming date and a weather forecast for in-person events.
-- Organizer pages with their profile and upcoming events.
+- Event pages with the address, map coordinates, images, organizers, every upcoming date, a weather forecast for in-person events and a photo album shared with the organizer's other events.
+- Organizer pages with their profile, upcoming events and a photo album from all their events.
 
 **For members:**
 

@@ -74,7 +74,10 @@ const noComments = {
 // The album has its own spec; here it only needs an empty answer so the page can settle.
 const noPhotos = {
   provide: PhotosApi,
-  useValue: { list: () => of([]), mine: () => of([]) },
+  useValue: {
+    list: () => of({ page: 0, size: 20, totalElements: 0, totalPages: 0, items: [] }),
+    mine: () => of([]),
+  },
 };
 
 // A member's followed organizers; the follow button has its own spec.

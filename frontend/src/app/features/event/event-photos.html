@@ -2,11 +2,11 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 class="display text-2xl" id="photos-title">
       Photos
-      @if (photos()?.length; as total) {
+      @if (lastPage()?.totalElements; as total) {
         <span class="font-sans text-lg font-semibold text-muted">({{ total }})</span>
       }
     </h2>
-    @if (member()) {
+    @if (canAdd()) {
       <div>
         <!-- the input comes first so the label can show its keyboard focus -->
         <input
@@ -32,7 +32,7 @@
     }
   </div>
 
-  @if (member()) {
+  @if (canAdd()) {
     <p id="photo-consent" class="mt-2 text-sm text-muted">
       You own this photo and agree it can be shown. Someone in the photo can ask for it to be
       removed.
@@ -151,6 +151,13 @@
                 />
                 <span class="sr-only">View photo by {{ photo.uploader.displayName }}</span>
               </button>
+              @if (otherEvent(photo)) {
+                <a
+                  class="link mt-1 block truncate text-sm"
+                  [routerLink]="['/events', photo.eventId]"
+                  >{{ photo.eventTitle }}</a
+                >
+              }
               <div class="mt-1 flex min-w-0 items-center justify-between gap-2">
                 <p class="truncate text-sm text-muted">{{ photo.uploader.displayName }}</p>
                 @if (canReport(photo)) {
@@ -167,25 +174,48 @@
             </li>
           }
         </ul>
-        @if (all.length > preview) {
-          <button
-            type="button"
-            id="photos-toggle"
-            class="pill-btn mt-4 text-sm hover:border-blush"
-            aria-controls="photo-grid"
-            [attr.aria-expanded]="expanded()"
-            (click)="expanded.set(!expanded())"
-          >
-            {{ expanded() ? 'Show fewer photos' : 'Show ' + (all.length - preview) + ' more' }}
-          </button>
+        @if (all.length > preview || hasMore()) {
+          <div class="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              id="photos-toggle"
+              class="pill-btn text-sm hover:border-blush"
+              aria-controls="photo-grid"
+              [attr.aria-expanded]="expanded()"
+              (click)="expanded.set(!expanded())"
+            >
+              {{ expanded() ? 'Show fewer photos' : 'See all photos' }}
+            </button>
+            @if (expanded() && hasMore()) {
+              <button
+                type="button"
+                id="photos-more"
+                class="pill-btn text-sm hover:border-blush"
+                aria-controls="photo-grid"
+                [disabled]="loadingMore()"
+                (click)="loadMore()"
+              >
+                {{ loadingMore() ? 'Loading…' : 'Load more photos' }}
+              </button>
+            }
+          </div>
+        }
+        @if (loadMoreError()) {
+          <p role="alert" class="mt-2 text-sm text-danger">
+            We couldn't load more photos. Check your connection and try again.
+          </p>
         }
       } @else if (!list.length) {
         <p id="photos-empty" class="mt-3 flex items-center gap-2 text-sm text-muted">
           <app-icon name="photo" [size]="16" />
           <span>
-            There are no photos yet.
-            @if (member() && !own()?.length) {
-              Been there? Add the first one.
+            @if (eventId()) {
+              There are no photos yet.
+              @if (canAdd() && !own()?.length) {
+                Been there? Add the first one.
+              }
+            } @else {
+              No photos from this organizer's events yet.
             }
           </span>
         </p>
@@ -223,6 +253,14 @@
       </button>
     </div>
     @if (viewing(); as photo) {
+      @if (otherEvent(photo)) {
+        <a
+          class="link mt-1 inline-block text-sm"
+          [routerLink]="['/events', photo.eventId]"
+          (click)="viewer.close()"
+          >{{ photo.eventTitle }}</a
+        >
+      }
       <img
         [src]="photo.fullUrl"
         [alt]="'Photo by ' + photo.uploader.displayName"

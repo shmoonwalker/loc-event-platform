@@ -6,7 +6,7 @@ This Angular application is Loc's user interface. It has these pages:
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                          | Home: highlight rails (tonight, this weekend, near you, online) and a searchable, filterable event list                                         |
 | `/events/:id`                | Event detail: description, location, organizers, every upcoming date, per-date weather, photos and comments                                     |
-| `/organizers/:id`            | Organizer profile and their upcoming events                                                                                                     |
+| `/organizers/:id`            | Organizer profile, their upcoming events and the photos of all their events                                                                     |
 | `/users/:id`                 | A member's public profile: avatar (click for a larger view), display name, member since, bio and interests                                      |
 | `/register`                  | Create an account with name, email and password, then "check your email"                                                                        |
 | `/verify-email`              | Opened from the verification or email-change email; verifies the account (or its new address) or offers a new link                              |
@@ -127,11 +127,19 @@ for everyone; the admin endpoints are in [Admin comments](../backend/docs/admin-
 ### Photos
 
 The event page has a Photos section under the description, for every event including online
-ones. It shows the first six approved photos, newest first; "Show N more" expands the
-grid to all of them and "Show fewer photos" collapses it again. Clicking a photo opens it larger,
-at the URL the API returns. When there are none, one small line says so. A signed-in member can
-add a picture, see their own photos (waiting for approval, or not approved) and delete them, and
-report a photo that isn't theirs. The admin account does not add or report photos.
+ones. It shows approved photos of this event and of every other event of its organizers, newest
+first. A photo of another event names that event and links to it, under the picture and in the
+larger view. The first six show; "See all photos" expands the grid and "Show fewer photos"
+collapses it again. The grid loads 20 photos at a time; when there are more, "Load more photos"
+in the expanded grid adds the next 20. Clicking a photo opens it larger, at the URL the API
+returns. When there are none, one small line says so. A signed-in member can add a picture to
+this event, see their own photos of it (waiting for approval, or not approved) and delete them,
+and report a photo that isn't theirs. The admin account does not add or report photos.
+
+The organizer page shows the same album after the upcoming events, with the approved photos of
+all the organizer's events, each named and linked to its event. Photos are added from an event
+page, so there is no upload here; a signed-in member can report a photo. Without photos, one line
+says there are no photos from this organizer's events yet.
 
 ### Account settings
 

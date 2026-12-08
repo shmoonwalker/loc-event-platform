@@ -1,13 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AuthSession } from '../../core/auth-session';
-import { EventPhoto } from '../../core/photos-api';
+import { EventPhoto, PhotoPage } from '../../core/photos-api';
 import { EventPhotos, PHOTO_PREVIEW } from './event-photos';
 
 const photo = (over: Partial<EventPhoto> = {}): EventPhoto => ({
   id: 'p1',
   eventId: 'e1',
+  eventTitle: 'Late-night jazz session',
   status: 'APPROVED',
   cardUrl: 'https://photos.example/p1/card.jpg',
   fullUrl: 'https://photos.example/p1/full.jpg',
@@ -46,28 +48,42 @@ const rejected = photo({
 });
 
 const PUBLIC = '/api/events/e1/photos';
+const LIST = `${PUBLIC}?page=0`;
 const MINE = '/api/me/events/e1/photos';
-const page = (items: EventPhoto[]) => ({
+const page = (items: EventPhoto[], over: Partial<PhotoPage> = {}): PhotoPage => ({
   page: 0,
   size: 20,
   totalElements: items.length,
   totalPages: 1,
   items,
+  ...over,
+});
+const otherShow = photo({
+  id: 'p9',
+  eventId: 'e2',
+  eventTitle: 'Sunday matinee',
+  cardUrl: 'https://photos.example/p9/card.jpg',
+  fullUrl: 'https://photos.example/p9/full.jpg',
+  uploader: { displayName: 'Cas' },
 });
 
-async function render(signedIn: boolean) {
+async function render(signedIn: boolean, source: 'eventId' | 'organizerId' = 'eventId') {
   TestBed.configureTestingModule({
-    providers: [provideHttpClient(), provideHttpClientTesting()],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([{ path: 'events/:id', children: [] }]),
+    ],
   });
   if (signedIn) TestBed.inject(AuthSession).start('token');
   const fixture = TestBed.createComponent(EventPhotos);
-  fixture.componentRef.setInput('eventId', 'e1');
+  fixture.componentRef.setInput(source, source === 'eventId' ? 'e1' : 'o1');
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
 
   const el = fixture.nativeElement as HTMLElement;
   const flush = async (pub: EventPhoto[], mine: EventPhoto[] = []) => {
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush(page(pub));
+    http.expectOne({ method: 'GET', url: LIST }).flush(page(pub));
     if (signedIn) http.expectOne({ method: 'GET', url: MINE }).flush(mine);
     await fixture.whenStable();
   };
@@ -121,17 +137,6 @@ describe('EventPhotos', () => {
     expect(dialog.querySelector('img')?.getAttribute('alt')).toBe('Photo by Bo');
   });
 
-  it('still reads the album as a plain list, as the API answered before paging', async () => {
-    const { el, http, settle } = await render(false);
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush([newer, older]);
-    await settle();
-
-    const sources = [...el.querySelectorAll('#photo-grid img')].map((img) =>
-      img.getAttribute('src'),
-    );
-    expect(sources).toEqual([newer.cardUrl, older.cardUrl]);
-  });
-
   it('says there are no photos yet, and offers no upload or report when signed out', async () => {
     const { el, http, flush, button } = await render(false);
     await flush([]);
@@ -166,7 +171,7 @@ describe('EventPhotos', () => {
 
     expect(el.querySelector('#photos-title')?.textContent).toContain(`(${many.length})`);
     expect(shown()).toBe(PHOTO_PREVIEW);
-    expect(toggle.textContent?.trim()).toBe(`Show ${many.length - PHOTO_PREVIEW} more`);
+    expect(toggle.textContent?.trim()).toBe('See all photos');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(toggle.getAttribute('aria-controls')).toBe('photo-grid');
 
@@ -190,7 +195,11 @@ describe('EventPhotos', () => {
 
   it('offers the admin account no upload, own photos or report', async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'events/:id', children: [] }]),
+      ],
     });
     const http = TestBed.inject(HttpTestingController);
     TestBed.inject(AuthSession).start('token').subscribe();
@@ -198,7 +207,7 @@ describe('EventPhotos', () => {
     const fixture = TestBed.createComponent(EventPhotos);
     fixture.componentRef.setInput('eventId', 'e1');
     fixture.detectChanges();
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush(page([older]));
+    http.expectOne({ method: 'GET', url: LIST }).flush(page([older]));
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
@@ -403,14 +412,18 @@ describe('EventPhotos', () => {
 
   it('shows the retryable error when the public photos fail to load', async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'events/:id', children: [] }]),
+      ],
     });
     const fixture = TestBed.createComponent(EventPhotos);
     fixture.componentRef.setInput('eventId', 'e1');
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http
-      .expectOne({ method: 'GET', url: PUBLIC })
+      .expectOne({ method: 'GET', url: LIST })
       .flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
@@ -418,14 +431,14 @@ describe('EventPhotos', () => {
 
     el.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     fixture.detectChanges();
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush(page([older]));
+    http.expectOne({ method: 'GET', url: LIST }).flush(page([older]));
     await fixture.whenStable();
     expect(el.querySelector('#photo-grid img')?.getAttribute('src')).toBe(older.cardUrl);
   });
 
   it('shows the retryable error when your own photos fail to load', async () => {
     const { el, http, tick, settle } = await render(true);
-    http.expectOne({ method: 'GET', url: PUBLIC }).flush(page([older]));
+    http.expectOne({ method: 'GET', url: LIST }).flush(page([older]));
     http
       .expectOne({ method: 'GET', url: MINE })
       .flush(null, { status: 500, statusText: 'Server Error' });
@@ -438,5 +451,115 @@ describe('EventPhotos', () => {
     http.expectOne({ method: 'GET', url: MINE }).flush([waiting]);
     await settle();
     expect(el.textContent).toContain('Waiting for approval');
+  });
+
+  it('names and links a photo from another event of the organizer, in the grid and the full view', async () => {
+    const { el, flush, tick, gridItem } = await render(false);
+    await flush([otherShow, older]);
+
+    const link = gridItem('Cas')!.querySelector('a');
+    expect(link?.textContent?.trim()).toBe('Sunday matinee');
+    expect(link?.getAttribute('href')).toBe('/events/e2');
+    // a photo of this event needs no label
+    expect(gridItem('Anouk')!.querySelector('a')).toBeNull();
+
+    gridItem('Cas')!.querySelector('button')!.click();
+    tick();
+    const viewer = el.querySelector<HTMLDialogElement>('#photo-viewer')!;
+    expect(viewer.querySelector('a')?.getAttribute('href')).toBe('/events/e2');
+    expect(viewer.querySelector('a')?.textContent?.trim()).toBe('Sunday matinee');
+    viewer.querySelector('a')!.click();
+    expect(viewer.open).toBe(false);
+
+    gridItem('Anouk')!.querySelector('button')!.click();
+    tick();
+    expect(viewer.querySelector('a')).toBeNull();
+  });
+
+  it('reports a photo of another event on that event', async () => {
+    const { el, http, flush, button, gridItem, tick } = await render(true);
+    await flush([otherShow], []);
+    button('Report', gridItem('Cas')!)!.click();
+    tick();
+    const dialog = el.querySelector<HTMLDialogElement>('#photo-report')!;
+    const reason = dialog.querySelector<HTMLSelectElement>('#report-reason')!;
+    reason.value = 'SPAM';
+    reason.dispatchEvent(new Event('change'));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http
+      .expectOne({ method: 'POST', url: '/api/events/e2/photos/p9/reports' })
+      .flush({}, { status: 201, statusText: 'Created' });
+  });
+
+  it('loads the next page into the open album, and stops at the last one', async () => {
+    const { el, http, tick, settle } = await render(false);
+    const first = Array.from({ length: 20 }, (_, i) => photo({ id: `a${i}` }));
+    http
+      .expectOne({ method: 'GET', url: LIST })
+      .flush(page(first, { totalElements: 21, totalPages: 2 }));
+    await settle();
+
+    expect(el.querySelector('#photos-title')?.textContent).toContain('(21)');
+    expect(el.querySelector('#photos-more')).toBeNull();
+    el.querySelector<HTMLButtonElement>('#photos-toggle')!.click();
+    tick();
+    const more = el.querySelector<HTMLButtonElement>('#photos-more')!;
+    expect(more.textContent?.trim()).toBe('Load more photos');
+
+    more.click();
+    tick();
+    http
+      .expectOne({ method: 'GET', url: `${PUBLIC}?page=1` })
+      .flush(
+        page([photo({ id: 'a19' }), otherShow], { page: 1, totalElements: 21, totalPages: 2 }),
+      );
+    tick();
+    // a photo already shown is not repeated
+    expect(el.querySelectorAll('#photo-grid li').length).toBe(21);
+    expect(el.querySelector('#photos-more')).toBeNull();
+  });
+
+  it('says so when the next page fails to load', async () => {
+    const { el, http, tick, settle } = await render(false);
+    http
+      .expectOne({ method: 'GET', url: LIST })
+      .flush(page([older], { totalElements: 21, totalPages: 2 }));
+    await settle();
+    el.querySelector<HTMLButtonElement>('#photos-toggle')!.click();
+    tick();
+    el.querySelector<HTMLButtonElement>('#photos-more')!.click();
+    http
+      .expectOne({ method: 'GET', url: `${PUBLIC}?page=1` })
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    tick();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain("couldn't load more photos");
+    expect(el.querySelector('#photos-more')).toBeTruthy();
+  });
+
+  describe('on the organizer page', () => {
+    const ORGANIZER = '/api/organizers/o1/photos?page=0';
+
+    it('shows every photo with its event, and offers a member report but no upload or own photos', async () => {
+      const { el, http, settle, button, gridItem } = await render(true, 'organizerId');
+      http.expectOne({ method: 'GET', url: ORGANIZER }).flush(page([otherShow, older]));
+      await settle();
+
+      expect(gridItem('Cas')!.querySelector('a')?.getAttribute('href')).toBe('/events/e2');
+      expect(gridItem('Anouk')!.querySelector('a')?.getAttribute('href')).toBe('/events/e1');
+      expect(button('Report', gridItem('Anouk')!)).toBeTruthy();
+      expect(el.querySelector('input[type="file"]')).toBeNull();
+      expect(el.textContent).not.toContain('You own this photo');
+      http.expectNone(MINE);
+      http.expectNone((req) => req.url.startsWith('/api/me/'));
+    });
+
+    it("says the organizer's events have no photos yet", async () => {
+      const { el, http, settle } = await render(true, 'organizerId');
+      http.expectOne({ method: 'GET', url: ORGANIZER }).flush(page([]));
+      await settle();
+      expect(el.querySelector('#photos-empty')?.textContent?.trim()).toBe(
+        "No photos from this organizer's events yet.",
+      );
+    });
   });
 });
